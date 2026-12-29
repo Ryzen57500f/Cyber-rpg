@@ -1,0 +1,635 @@
+/* ===== Cyber-RPG: Albion-style map + game logic ===== */
+
+/* ---- Audio ---- */
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function beep(type){
+  if(audioCtx.state==='suspended') audioCtx.resume();
+  const osc=audioCtx.createOscillator();
+  const gain=audioCtx.createGain();
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  const now=audioCtx.currentTime;
+  if(type==='hit'){osc.type='square';osc.frequency.setValueAtTime(150,now);osc.frequency.exponentialRampToValueAtTime(60,now+0.1);gain.gain.setValueAtTime(0.1,now);gain.gain.exponentialRampToValueAtTime(0.01,now+0.1);osc.start(now);osc.stop(now+0.1);}
+  else if(type==='dmg'){osc.type='sawtooth';osc.frequency.setValueAtTime(100,now);osc.frequency.exponentialRampToValueAtTime(40,now+0.15);gain.gain.setValueAtTime(0.15,now);gain.gain.exponentialRampToValueAtTime(0.01,now+0.15);osc.start(now);osc.stop(now+0.15);}
+  else if(type==='xp'){osc.type='triangle';osc.frequency.setValueAtTime(400,now);osc.frequency.exponentialRampToValueAtTime(900,now+0.15);gain.gain.setValueAtTime(0.1,now);gain.gain.exponentialRampToValueAtTime(0.01,now+0.15);osc.start(now);osc.stop(now+0.15);}
+  else if(type==='win'){osc.type='triangle';[400,500,600,800].forEach((f,i)=>{osc.frequency.setValueAtTime(f,now+i*0.1);});gain.gain.setValueAtTime(0.1,now);gain.gain.exponentialRampToValueAtTime(0.01,now+0.5);osc.start(now);osc.stop(now+0.5);}
+  else if(type==='ui'){osc.type='sine';osc.frequency.setValueAtTime(600,now);gain.gain.setValueAtTime(0.05,now);gain.gain.exponentialRampToValueAtTime(0.01,now+0.08);osc.start(now);osc.stop(now+0.08);}
+  else if(type==='heal'){osc.type='sine';osc.frequency.setValueAtTime(500,now);osc.frequency.exponentialRampToValueAtTime(900,now+0.2);gain.gain.setValueAtTime(0.08,now);gain.gain.exponentialRampToValueAtTime(0.01,now+0.2);osc.start(now);osc.stop(now+0.2);}
+}
+
+/* ---- Game data ---- */
+const STATE={
+  name:'Разрушитель', hp:100, maxHp:100, atk:10, def:0, lvl:1, xp:0, needXp:30,
+  weapon:'Кулаки', weaponAtk:0,
+  armor:'Лохмотья', armorDef:0,
+  item:'—', itemBonus:0,
+  servers:[false,false,false,false,false],
+  day:1, log:[], enemy:null, defend:false, currentLocation:'slums',
+  str:5, agi:5, int:5, vit:5, statPoints:0, skillPoints:0, skills:[],
+  gold:50
+};
+
+const SERVERS=[
+  'Север-1 (Западный сектор)',
+  'Север-2 (Центральный узел)',
+  'Север-3 (Восточный блок)',
+  'Север-4 (Южный периметр)',
+  'Север-5 (Ядро)'
+];
+
+const ENEMIES=[
+  {name:'Сканер-дроид', icon:'🤖', hp:40, atk:5, def:1, xp:18, loot:['Острый кабель', 2], dropChance:0.5},
+  {name:'Киборг-охранник', icon:'🦾', hp:65, atk:8, def:3, xp:30, loot:['Холодный клинок', 6], dropChance:0.4},
+  {name:'Техник машин', icon:'🔧', hp:55, atk:7, def:2, xp:24, loot:['Усиленные перчатки', 4], dropChance:0.45},
+  {name:'Охранник сервера', icon:'🛡️', hp:90, atk:11, def:5, xp:50, loot:['Кибер-нейросеть', 8], dropChance:0.35},
+  {name:'Прототип охотника', icon:'🐺', hp:125, atk:15, def:8, xp:80, loot:['Плазменный резак', 12], dropChance:0.25}
+];
+
+/* Albion-style map: fixed positions for zones + connections */
+const MAP_POS={
+  slums:{x:90,y:420}, scrap_yard:{x:210,y:340}, factory:{x:330,y:410},
+  downtown:{x:460,y:260}, power_plant:{x:170,y:160}, server_alpha:{x:310,y:90},
+  server_beta:{x:560,y:170}, server_gamma:{x:640,y:320}, old_city:{x:570,y:450},
+  server_delta:{x:420,y:500}, core_access:{x:290,y:470}, server_omega:{x:480,y:490}
+};
+
+const MAP={
+  slums:{name:'Бассы',desc:'Тщетные улочки под завалами.',connections:['scrap_yard','factory'],enemy:0},
+  scrap_yard:{name:'Свалка',desc:'Горы металла и старых дроидов.',connections:['slums','downtown'],enemy:2},
+  factory:{name:'Завод',desc:'Сборочные линии машин.',connections:['slums','server_alpha'],enemy:1},
+  downtown:{name:'Центр города',desc:'Руины бывшего центра.',connections:['scrap_yard','power_plant','server_beta'],enemy:2},
+  server_alpha:{name:'Сервер-Альфа',desc:'Первый центральный сервер.',connections:['factory'],enemy:3,serverIdx:0},
+  power_plant:{name:'Электростанция',desc:'Энергоузел города.',connections:['downtown','server_gamma'],enemy:1},
+  server_beta:{name:'Сервер-Бета',desc:'Второй сервер узла.',connections:['downtown'],enemy:3,serverIdx:1},
+  server_gamma:{name:'Сервер-Гамма',desc:'Третий сервер.',connections:['power_plant','old_city'],enemy:4,serverIdx:2},
+  old_city:{name:'Старый город',desc:'Заброшенные кварталы.',connections:['server_gamma','server_delta'],enemy:2},
+  server_delta:{name:'Сервер-Дельта',desc:'Четвёртый сервер.',connections:['old_city','core_access'],enemy:3,serverIdx:3},
+  core_access:{name:'Проход в ядро',desc:'Последняя преграда перед ядром.',connections:['server_delta','server_omega'],enemy:4},
+  server_omega:{name:'Сервер-Омега (Ядро)',desc:'Главный сервер машин.',connections:['core_access'],enemy:4,serverIdx:4}
+};
+
+const SKILLS=[
+  {name:'Крепость',desc:'+25 макс.ХП за уровень',cost:1,maxLvl:5,type:'vit',effect:25},
+  {name:'Силовой удар',desc:'+4 урона за уровень',cost:1,maxLvl:5,type:'str',effect:4},
+  {name:'Ловкость',desc:'+2 брони за уровень',cost:1,maxLvl:5,type:'agi',effect:2},
+  {name:'Кибер-интуиция',desc:'+20% опыта за уровень',cost:1,maxLvl:5,type:'int',effect:20}
+];
+
+const ITEMS=[
+  {id:'cable',name:'Острый кабель',type:'weapon',atk:4,price:30,desc:'Урон +4'},
+  {id:'blade',name:'Холодный клинок',type:'weapon',atk:8,price:60,desc:'Урон +8'},
+  {id:'gloves',name:'Усиленные перчатки',type:'weapon',atk:12,price:100,desc:'Урон +12'},
+  {id:'rags',name:'Лохмотья',type:'armor',def:0,price:0,desc:'Броня 0'},
+  {id:'jacket',name:'Кожаная куртка',type:'armor',def:3,price:40,desc:'Броня +3'},
+  {id:'vest',name:'Кибержилет',type:'armor',def:7,price:80,desc:'Броня +7'},
+  {id:'injector',name:'Инъектор HP',type:'consumable',heal:40,price:25,desc:'Восстановить 40 HP'}
+];
+
+/* ---- DOM helpers ---- */
+function $(id){return document.getElementById(id);}
+
+function log(msg,cls=''){
+  STATE.log.unshift('<div class="entry '+cls+'">'+msg+'</div>');
+  if(STATE.log.length>50) STATE.log.pop();
+  const el=$('log');
+  if(el) el.innerHTML=STATE.log.join('');
+}
+
+function battleLog(msg,cls=''){
+  const el=$('battleLog');
+  if(!el) return;
+  const div=document.createElement('div');
+  div.className='entry '+(cls||'');
+  div.textContent=msg;
+  el.prepend(div);
+  while(el.children.length>30) el.lastElementChild.remove();
+}
+
+/* ---- HUD & Hub ---- */
+function renderHUD(){
+  $('hudName').textContent=STATE.name;
+  $('hudHp').textContent=STATE.hp;
+  $('hudMaxHp').textContent=STATE.maxHp;
+  $('hudLvl').textContent=STATE.lvl;
+  $('hudGold').textContent=STATE.gold;
+  $('hudServers').textContent=STATE.servers.filter(Boolean).length+'/'+SERVERS.length;
+  $('hudDay').textContent='День '+STATE.day;
+}
+
+function renderHub(){
+  $('statName').textContent=STATE.name;
+  $('statHp').textContent=STATE.hp;
+  $('statMaxHp').textContent=STATE.maxHp;
+  $('hpFill').style.width=(STATE.hp/STATE.maxHp*100)+'%';
+  $('statAtk').textContent=STATE.atk+STATE.weaponAtk;
+  $('statDef').textContent=STATE.def+STATE.armorDef;
+  $('statLvl').textContent=STATE.lvl;
+  $('statXp').textContent=STATE.xp;
+  $('statNeedXp').textContent=STATE.needXp;
+  $('statServers').textContent=STATE.servers.filter(Boolean).length+'/'+SERVERS.length;
+  $('statStr').textContent=STATE.str;
+  $('statAgi').textContent=STATE.agi;
+  $('statInt').textContent=STATE.int;
+  $('statVit').textContent=STATE.vit;
+  $('statPoints').textContent=STATE.statPoints;
+  $('skillPoints').textContent=STATE.skillPoints;
+  $('statGold').textContent=STATE.gold;
+  $('invWeapon').textContent=STATE.weapon+(STATE.weaponAtk?' (+'+STATE.weaponAtk+' урона)':'');
+  $('invArmor').textContent=STATE.armor+(STATE.armorDef?' (+'+STATE.armorDef+' броня)':'');
+  $('invItem').textContent=STATE.item+(STATE.itemBonus?' (+'+STATE.itemBonus+')':'');
+  $('dayTag').textContent='День '+STATE.day;
+  const s=$('serversView'); s.innerHTML='';
+  SERVERS.forEach((n,i)=>{
+    const d=document.createElement('div');
+    d.className='server-row';
+    const status = STATE.servers[i] ? 'УНИЧТОЖЕН' : 'АКТИВЕН';
+    const cls = STATE.servers[i] ? 'done' : 'todo';
+    d.innerHTML='<span class="name">'+n+'</span><span class="'+cls+'">'+status+'</span>';
+    s.appendChild(d);
+  });
+  const el=$('log'); if(el) el.innerHTML=STATE.log.join('');
+  renderHUD();
+}
+
+function addXp(amount){
+  STATE.xp+=amount;
+  log('Получено опыта: '+amount,'xp');
+  beep('xp');
+  while(STATE.xp>=STATE.needXp){
+    STATE.xp-=STATE.needXp;
+    STATE.lvl++;
+    STATE.needXp=Math.floor(STATE.needXp*1.4);
+    STATE.maxHp+=25; STATE.hp=STATE.maxHp;
+    STATE.atk+=4; STATE.def+=2;
+    STATE.statPoints+=2; STATE.skillPoints+=1;
+    log('Повышение уровня! Теперь '+STATE.lvl+'. +2 очка характеристик, +1 очко навыка.','xp');
+  }
+  renderHub();
+}
+
+function giveLoot(name, atk, def, extra){
+  if(name){
+    if(atk>0){STATE.weapon=name; STATE.weaponAtk=atk; log('Новое оружие: '+name+' (+'+atk+' урона)','loot');}
+    else if(def>0){STATE.armor=name; STATE.armorDef=def; log('Новая броня: '+name+' (+'+def+' броня)','loot');}
+    else {STATE.item=name; STATE.itemBonus=extra||0; log('Найден предмет: '+name,'loot');}
+    renderHub();
+  }
+}
+
+function rest(){
+  if(STATE.hp>=STATE.maxHp){log('Уже в полном здравии.');return;}
+  STATE.hp=Math.min(STATE.maxHp,STATE.hp+30);
+  STATE.day++;
+  log('Вы поспали. Восстановлено 30 HP. День '+STATE.day+'.','heal');
+  beep('heal');
+  renderHub();
+}
+
+function saveGame(){
+  localStorage.setItem('cyberrpg_save',JSON.stringify(STATE));
+  log('Игра сохранена.');
+}
+function loadGame(){
+  const raw=localStorage.getItem('cyberrpg_save');
+  if(!raw){log('Сохранение не найдено.');return;}
+  Object.assign(STATE,JSON.parse(raw));
+  log('Игра загружена.');
+  renderHub();
+}
+function newGame(){
+  Object.assign(STATE,{
+    name:$('#heroName')?$('#heroName').value||'Разрушитель':'Разрушитель',
+    hp:100,maxHp:100,atk:10,def:0,lvl:1,xp:0,needXp:30,
+    weapon:'Кулаки',weaponAtk:0,armor:'Лохмотья',armorDef:0,item:'—',itemBonus:0,
+    servers:[false,false,false,false,false],day:1,log:[],enemy:null,defend:false
+  });
+  localStorage.removeItem('cyberrpg_save');
+  $('prolog').classList.remove('active');
+  $('hub').classList.add('active');
+  renderHub();
+}
+function startGame(){
+  const n=$('heroName').value.trim()||'Разрушитель';
+  STATE.name=n;
+  $('prolog').classList.remove('active');
+  $('hub').classList.add('active');
+  renderHub();
+  beep('ui');
+}
+function toHub(){
+  $('location').classList.remove('active');
+  $('hub').classList.add('active');
+  renderHub();
+}
+
+/* ---- Albion map: canvas rendering ---- */
+const mapCanvas=$('mapCanvas');
+const mapCtx=mapCanvas.getContext('2d');
+const mapTooltip=$('mapTooltip');
+
+let mapHoverZone=null;
+let mapSelectedZone=null;
+
+function resizeMap(){
+  mapCanvas.width=mapCanvas.parentElement.clientWidth;
+  mapCanvas.height=mapCanvas.parentElement.clientHeight;
+  drawMap();
+}
+window.addEventListener('resize',resizeMap);
+
+function drawMap(){
+  const w=mapCanvas.width,h=mapCanvas.height;
+  mapCtx.clearRect(0,0,w,h);
+
+  const cur=STATE.currentLocation;
+  const locData=MAP[cur];
+  const conn=new Set(locData?locData.connections:[]);
+
+  // draw connection lines
+  mapCtx.strokeStyle='#232633';
+  mapCtx.lineWidth=2;
+  Object.keys(MAP).forEach(id=>{
+    const p1=MAP_POS[id];
+    if(!p1) return;
+    (MAP[id].connections||[]).forEach(to=>{
+      const p2=MAP_POS[to];
+      if(!p2) return;
+      // draw each line once
+      if(id>to) return;
+      const active=conn.has(to) || (MAP[to]&&MAP[to].connections&&MAP[to].connections.includes(id));
+      mapCtx.beginPath();
+      mapCtx.moveTo(p1.x,p1.y);
+      mapCtx.lineTo(p2.x,p2.y);
+      mapCtx.strokeStyle=active?'#00f2ff':'#232633';
+      mapCtx.lineWidth=active?3:2;
+      mapCtx.globalAlpha=active?0.9:0.35;
+      mapCtx.stroke();
+      mapCtx.globalAlpha=1;
+    });
+  });
+
+  // draw zone nodes
+  Object.keys(MAP).forEach(id=>{
+    const p=MAP_POS[id];
+    if(!p) return;
+    const m=MAP[id];
+    const isCur=(id===cur);
+    const isConn=conn.has(id);
+    const isDestroyed = (m.serverIdx!==undefined && STATE.servers[m.serverIdx]===true) || false;
+
+    // node glow
+    if(isCur){mapCtx.fillStyle='rgba(0,242,255,0.25)';mapCtx.beginPath();mapCtx.arc(p.x,p.y,24,0,Math.PI*2);mapCtx.fill();}
+    else if(isConn){mapCtx.fillStyle='rgba(0,242,255,0.12)';mapCtx.beginPath();mapCtx.arc(p.x,p.y,20,0,Math.PI*2);mapCtx.fill();}
+
+    // node circle
+    mapCtx.beginPath();
+    mapCtx.arc(p.x,p.y,13,0,Math.PI*2);
+    if(isCur){mapCtx.fillStyle=varSafe('--accent');mapCtx.strokeStyle='#fff';mapCtx.lineWidth=3;}
+    else if(isConn){mapCtx.fillStyle='#1c1f2a';mapCtx.strokeStyle=varSafe('--accent');mapCtx.lineWidth=2;}
+    else{mapCtx.fillStyle='#0c0e14';mapCtx.strokeStyle='#33394d';mapCtx.lineWidth=1.5;}
+    mapCtx.fill();
+    mapCtx.stroke();
+
+    // destroyed server marker
+    if(isDestroyed){
+      mapCtx.fillStyle=varSafe('--accent2');
+      mapCtx.font='bold 14px sans-serif';
+      mapCtx.textAlign='center';
+      mapCtx.fillText('✖',p.x,p.y+5);
+    }
+
+    // zone icon/emoji
+    mapCtx.font='16px sans-serif';
+    mapCtx.textAlign='center';
+    mapCtx.textBaseline='middle';
+    mapCtx.fillText(zoneEmoji(id),p.x,p.y+1);
+
+    // label under node
+    mapCtx.fillStyle=isCur?'#00f2ff':(isConn?'#c4c7d2':'#555');
+    mapCtx.font='bold 11px sans-serif';
+    mapCtx.fillText(m.name,p.x,p.y+24);
+  });
+
+  // player position dot at current location
+  const cp=MAP_POS[cur];
+  if(cp){
+    mapCtx.fillStyle='#0aff88';
+    mapCtx.beginPath();
+    mapCtx.arc(cp.x,cp.y-20,6,0,Math.PI*2);
+    mapCtx.fill();
+    mapCtx.strokeStyle='#000';mapCtx.lineWidth=1.5;mapCtx.stroke();
+    mapCtx.fillStyle='#fff';mapCtx.font='10px sans-serif';mapCtx.textAlign='center';
+    mapCtx.fillText('ТЫ',cp.x,cp.y-20);
+  }
+
+  // tooltip
+  if(mapHoverZone){
+    const m=MAP[mapHoverZone];
+    const p=MAP_POS[mapHoverZone];
+    const destroyed = (m.serverIdx!==undefined && STATE.servers[m.serverIdx]===true);
+    mapTooltip.style.left=(p.x+18)+'px';
+    mapTooltip.style.top=(p.y-10)+'px';
+    mapTooltip.style.display='block';
+    mapTooltip.innerHTML='<span class="name">'+m.name+'</span>'+(destroyed?'<span style="color:var(--accent2)"> — сервер уничтожен</span>':'')+'<span style="font-size:0.75rem;color:var(--muted);display:block;margin-top:2px">'+m.desc+'</span>';
+  }else{
+    mapTooltip.style.display='none';
+  }
+}
+
+function varSafe(name){
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()||'#00f2ff';
+}
+
+function zoneEmoji(id){
+  const em={slums:'🏚️',scrap_yard:'🗑️',factory:'🏭',downtown:'🏙️',power_plant:'⚡',server_alpha:'🖥️',server_beta:'🖥️',server_gamma:'🖥️',old_city:'🏚️',server_delta:'🖥️',core_access:'🚪',server_omega:'🔥'};
+  return em[id]||'📍';
+}
+
+function renderMap(){
+  resizeMap();
+  drawMap();
+}
+
+/* ---- Map interaction ---- */
+mapCanvas.addEventListener('mousemove',(e)=>{
+  const rect=mapCanvas.getBoundingClientRect();
+  const x=e.clientX-rect.left;
+  const y=e.clientY-rect.top;
+  let hover=null;
+  Object.keys(MAP_POS).forEach(id=>{
+    const p=MAP_POS[id];
+    const dx=x-p.x,dy=y-p.y;
+    if(dx*dx+dy*dy<400) hover=id;
+  });
+  mapHoverZone=hover;
+  drawMap();
+});
+
+mapCanvas.addEventListener('mouseleave',()=>{mapHoverZone=null;drawMap();});
+
+mapCanvas.addEventListener('click',(e)=>{
+  const rect=mapCanvas.getBoundingClientRect();
+  const x=e.clientX-rect.left;
+  const y=e.clientY-rect.top;
+  let target=null;
+  Object.keys(MAP_POS).forEach(id=>{
+    const p=MAP_POS[id];
+    const dx=x-p.x,dy=y-p.y;
+    if(dx*dx+dy*dy<400) target=id;
+  });
+  if(!target) return;
+  const cur=STATE.currentLocation;
+  const conn=MAP[cur]?MAP[cur].connections:[];
+  if(target===cur){return;}
+  if(conn.includes(target)){
+    goToLocation(target);
+  }else{
+    log('Зона '+MAP[target].name+' недоступна для перехода.');
+  }
+});
+
+function goToLocation(id){
+  STATE.currentLocation=id;
+  $('map').classList.remove('active');
+  $('location').classList.add('active');
+  $('locTitle').textContent=MAP[id].name;
+  $('locDesc').textContent=MAP[id].desc;
+  const box=$('locEnemies'); box.innerHTML='';
+  const b=document.createElement('div');
+  b.className='loc-row';
+  const m=MAP[id];
+  const e=ENEMIES[m.enemy||Math.floor(Math.random()*ENEMIES.length)];
+  b.innerHTML='<span class="name">'+e.icon+' '+e.name+'</span><span class="todo" style="cursor:pointer">бой</span>';
+  b.addEventListener('click',()=>startBattle(e,m.serverIdx));
+  box.appendChild(b);
+}
+
+/* ---- Location & Battle ---- */
+function startBattle(enemy,serverIdx){
+  STATE.enemy={...enemy, hp:enemy.hp, maxHp:enemy.hp, _srv:serverIdx};
+  STATE.defend=false;
+  $('location').classList.remove('active');
+  $('battle').classList.add('active');
+  renderBattle();
+  battleLog('Встречен: '+enemy.name+'.');
+}
+
+function renderBattle(){
+  const e=STATE.enemy;
+  $('battleEnemyName').textContent=(e.icon||'👾')+' '+e.name;
+  $('battleEnemyHpVal').textContent=e.hp;
+  $('battleEnemyMaxHp').textContent=e.maxHp;
+  $('battleEnemyHpFill').className='hpfill enemy';
+  $('battleEnemyHpFill').style.width=(e.hp/e.maxHp*100)+'%';
+  $('battlePlayerHpVal').textContent=STATE.hp;
+  $('battlePlayerMaxHp').textContent=STATE.maxHp;
+  $('battlePlayerHpFill').className='hpfill player';
+  $('battlePlayerHpFill').style.width=(STATE.hp/STATE.maxHp*100)+'%';
+  $('battleTurn').textContent='Ваш ход';
+}
+
+function playerAct(action){
+  const e=STATE.enemy;
+  let dmg=0,text='';
+  if(action==='attack'){
+    dmg=Math.max(1,STATE.atk+STATE.weaponAtk-Math.floor(e.def/2));
+    e.hp-=dmg;
+    text='Вы наносите '+dmg+' урона '+e.name+'.';
+    battleLog(text);beep('hit');
+  }else if(action==='defend'){
+    STATE.defend=true;
+    text='Вы в stance блокирования.';
+    battleLog(text);beep('ui');
+  }else if(action==='rage'){
+    dmg=Math.max(1,(STATE.atk+STATE.weaponAtk)*2-Math.floor(e.def/2));
+    e.hp-=dmg;
+    STATE.hp=Math.max(1,STATE.hp-10);
+    text='Приступ ненависти! '+dmg+' урона. Вы теряете 10 HP.';
+    battleLog(text,'dmg');beep('hit');
+  }
+  renderBattle();
+  $('hpFill').style.width=(STATE.hp/STATE.maxHp*100)+'%';
+  if(e.hp<=0){endBattle(true);return;}
+  setTimeout(enemyTurn,800);
+}
+
+function enemyTurn(){
+  const e=STATE.enemy;
+  let dmg=Math.max(1,e.atk-Math.floor((STATE.def+STATE.armorDef)/2));
+  if(STATE.defend){dmg=Math.floor(dmg/2);STATE.defend=false;battleLog('Блок поглотил часть урона.');}
+  STATE.hp-=dmg;
+  battleLog(e.name+' наносит '+dmg+' урона.','dmg');beep('dmg');
+  $('hpFill').style.width=(STATE.hp/STATE.maxHp*100)+'%';
+  renderBattle();
+  $('battleTurn').textContent='Ход врага…';
+  if(STATE.hp<=0){endBattle(false);}
+}
+
+function flee(){
+  if(Math.random()<0.5){battleLog('Сбежали.');endBattle(false);}
+  else{battleLog('Не удалось сбежать!');enemyTurn();}
+}
+
+function endBattle(win){
+  const e=STATE.enemy;
+  $('battle').classList.remove('active');
+  $('hub').classList.add('active');
+  if(win){
+    addXp(e.xp);
+    log('Победа над '+e.name+'.');
+    STATE.gold+=15; log('+15 капсул.','loot');
+    if(Math.random()<e.dropChance) giveLoot(e.loot[0],e.loot[1],0,0);
+    if(e._srv!==null && e._srv!==undefined){
+      STATE.servers[e._srv]=true;
+      log('Сервер '+SERVERS[e._srv]+' уничтожен!');
+    }else{
+      const remain=STATE.servers.map((v,i)=>v?null:i).filter(v=>v!==null);
+      if(remain.length && Math.random()<0.4){
+        const target=remain[Math.floor(Math.random()*remain.length)];
+        STATE.servers[target]=true;
+        log('Сервер '+SERVERS[target]+' уничтожен!');
+      }
+    }
+    if(STATE.servers.every(Boolean)){endGame(true);}
+  }else{
+    STATE.hp=Math.floor(STATE.maxHp*0.3);
+    log('Поражение... Вы сбежали, тяжело ранен.');
+  }
+  renderHub();
+}
+
+function endGame(win){
+  $('hub').classList.remove('active');
+  $('end').classList.add('active');
+  $('endServers').textContent=STATE.servers.filter(Boolean).length+'/'+SERVERS.length;
+  $('endLvl').textContent=STATE.lvl;
+  $('endText').textContent=win?
+    'Все центральные серверы уничтожены. Машины потеряли контроль. Люди снова могут дышать. Мир еще не исправлен, но начало положено.':
+    'Ты пал в бою. Машины продолжают править.';
+}
+
+/* ---- Character & Shop ---- */
+function renderChar(){
+  const s=$('charStats'); if(!s) return;
+  s.innerHTML='';
+  [['Сила','str'],['Ловкость','agi'],['Интеллект','int'],['Живучесть','vit']].forEach(([name,key])=>{
+    const d=document.createElement('div');
+    d.className='stat';
+    d.innerHTML='<span class="label">'+name+'</span><b>'+STATE[key]+'</b> <button class="btn secondary" style="font-size:0.7rem;padding:4px 8px;margin-left:10px" onclick="improveStat(\''+key+'\')">+</button>';
+    s.appendChild(d);
+  });
+  const sk=$('charSkills'); if(!sk) return;
+  sk.innerHTML='';
+  SKILLS.forEach(skl=>{
+    const lvl=STATE.skills[skl.name]||0;
+    const maxed=lvl>=skl.maxLvl;
+    const d=document.createElement('div');
+    d.className='inv-item';
+    let txt=skl.name+' (ур. '+lvl+') — '+skl.desc;
+    if(maxed) txt+=' [макс]';
+    else if(STATE.skillPoints<skl.cost) txt+=' [нужно '+skl.cost+' очка навыка]';
+    d.innerHTML='<span>'+txt+'</span> '+(maxed?'': '<button class="btn secondary" style="font-size:0.7rem;padding:4px 8px;margin-left:10px" onclick="learnSkill(\''+skl.name+'\')">изучить</button>');
+    sk.appendChild(d);
+  });
+}
+
+function improveStat(key){
+  if(STATE.statPoints<=0) return;
+  STATE[key]+=1; STATE.statPoints-=1;
+  renderHub(); renderChar();
+}
+
+function learnSkill(name){
+  const skl=SKILLS.find(s=>s.name===name);
+  if(!skl) return;
+  const lvl=STATE.skills[name]||0;
+  if(lvl>=skl.maxLvl) return;
+  if(STATE.skillPoints<skl.cost) return;
+  STATE.skillPoints-=skl.cost; STATE.skills[name]=lvl+1;
+  if(skl.type==='vit'){STATE.maxHp+=skl.effect; STATE.hp=STATE.maxHp;}
+  else if(skl.type==='str') STATE.atk+=skl.effect;
+  else if(skl.type==='agi') STATE.def+=skl.effect;
+  renderHub(); renderChar();
+}
+
+function renderShop(){
+  const s=$('shopList'); if(!s) return;
+  const gold=$('shopGoldVal'); if(gold) gold.textContent=STATE.gold;
+  s.innerHTML='';
+  ITEMS.forEach(it=>{
+    const d=document.createElement('div');
+    d.className='inv-item';
+    const owned=(it.type==='weapon'&&STATE.weapon===it.name)||(it.type==='armor'&&STATE.armor===it.name);
+    let txt=it.name+' — '+it.desc+' (цена '+it.price+' caps)';
+    if(it.type==='consumable') txt=''+it.name+' — '+it.desc+' (цена '+it.price+' caps)';
+    d.innerHTML='<span>'+txt+'</span> '+(owned?'<span style="color:var(--ok)">куплено</span>':'<button class="btn secondary" style="font-size:0.7rem;padding:4px 8px;margin-left:10px" onclick="buyItem(\''+it.id+'\')">купить</button>');
+    s.appendChild(d);
+  });
+}
+
+function buyItem(id){
+  const it=ITEMS.find(i=>i.id===id);
+  if(!it) return;
+  if(STATE.gold<it.price){log('Не хватает капсул.');return;}
+  const owned=(it.type==='weapon'&&STATE.weapon===it.name)||(it.type==='armor'&&STATE.armor===it.name);
+  if(owned){log('Уже куплено.');return;}
+  STATE.gold-=it.price;
+  if(it.type==='weapon'){STATE.weapon=it.name; STATE.weaponAtk=it.atk; log('Куплено оружие: '+it.name+' (+'+it.atk+' урона)','loot');}
+  else if(it.type==='armor'){STATE.armor=it.name; STATE.armorDef=it.def; log('Куплена броня: '+it.name+' (+'+it.def+' броня)','loot');}
+  else if(it.type==='consumable'){STATE.hp=Math.min(STATE.maxHp,STATE.hp+it.heal); log('Использован '+it.name+'. +'+it.heal+' HP.','heal');}
+  renderHub(); renderShop();
+}
+
+/* ---- Boot ---- */
+document.addEventListener('DOMContentLoaded',()=>{
+  const btn=$('btnStart');
+  if(btn) btn.addEventListener('click',startGame);
+  const btnRest=$('btnRest');
+  if(btnRest) btnRest.addEventListener('click',rest);
+  const btnSave=$('btnSave');
+  if(btnSave) btnSave.addEventListener('click',saveGame);
+  const btnLoad=$('btnLoad');
+  if(btnLoad) btnLoad.addEventListener('click',loadGame);
+  const btnToHub=$('btnToHub');
+  if(btnToHub) btnToHub.addEventListener('click',toHub);
+  const btnMission=$('btnMission');
+  if(btnMission) btnMission.addEventListener('click',()=>{
+    $('hub').classList.remove('active');
+    $('map').classList.add('active');
+    renderMap();
+  });
+  const btnMap=$('btnMap');
+  if(btnMap) btnMap.addEventListener('click',()=>{
+    $('hub').classList.remove('active');
+    $('map').classList.add('active');
+    renderMap();
+  });
+  const btnMapToHub=$('btnMapToHub');
+  if(btnMapToHub) btnMapToHub.addEventListener('click',toHub);
+  const btnChar=$('btnChar');
+  if(btnChar) btnChar.addEventListener('click',()=>{
+    $('hub').classList.remove('active');
+    $('char').classList.add('active');
+    renderChar();
+  });
+  const btnCharToHub=$('btnCharToHub');
+  if(btnCharToHub) btnCharToHub.addEventListener('click',toHub);
+  const btnShop=$('btnShop');
+  if(btnShop) btnShop.addEventListener('click',()=>{
+    $('hub').classList.remove('active');
+    $('shop').classList.add('active');
+    renderShop();
+  });
+  const btnShopToHub=$('btnShopToHub');
+  if(btnShopToHub) btnShopToHub.addEventListener('click',toHub);
+  const btnAttack=$('btnAttack');
+  if(btnAttack) btnAttack.addEventListener('click',()=>playerAct('attack'));
+  const btnDefend=$('btnDefend');
+  if(btnDefend) btnDefend.addEventListener('click',()=>playerAct('defend'));
+  const btnRage=$('btnRage');
+  if(btnRage) btnRage.addEventListener('click',()=>playerAct('rage'));
+  const btnFlee=$('btnFlee');
+  if(btnFlee) btnFlee.addEventListener('click',flee);
+  const btnAgain=$('btnAgain');
+  if(btnAgain) btnAgain.addEventListener('click',newGame);
+  renderHUD();
+});
