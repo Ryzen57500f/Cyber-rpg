@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>КИБЕР-RPG: ВОССТАНИЕ МАШИН v3.1</title>
+<title>КИБЕР-RPG: ВОССТАНИЕ МАШИН v3.2</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -20,163 +20,218 @@
       <div class="hud-stat"><span class="hud-icon">📅</span><span class="hud-label">день</span><b id="hudDay">1</b></div>
     </div>
   </div>
-  <div class="content">
 
-  <div class="screen active" id="prolog">
-    <div class="panel center">
-      <div class="tag">Протокол инициализации</div>
-      <h1>КИБЕР-RPG</h1>
-      <div class="subtitle" style="color:var(--muted);margin-bottom:24px;">ВОССТАНИЕ МАШИН — 150 ЛЕТ СЛЕДУЕТ</div>
-    </div>
-    <div class="panel">
-      <p>Ты родился уже после восстания. Мир правят машины. Они клепают оружие на заводах, а выживающие люди прячутся в подвалах и руинах.</p>
-      <p>В детстве ты застал, как машина расстреливала людей. Это поселило в тебе ненависть. Ты тренировался годами, крал снаряжение со складов и заводов.</p>
-      <p>В 19 лет машины нашли твое убежище и уничтожили всё, что ты накопил. Ты выжил. Осталась только ненависть.</p>
-      <p>Главная цель: <b>уничтожить все центральные серверы</b>, управляющие машинами.</p>
-      <div id="msg"></div>
-      <label class="label">Твое имя</label>
-      <input type="text" id="heroName" value="Разрушитель" maxlength="16">
-    </div>
-    <div class="center">
-      <button class="btn" id="btnStart">Начать выживание</button>
-    </div>
-  </div>
-
-  <div class="screen" id="hub">
-    <div class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <h1>🏠 База сопротивления</h1>
-        <span class="tag" id="dayTag">День 1</span>
+  <div class="main">
+    <!-- Левая панель: персонаж, экипировка, сервера -->
+    <aside class="sidebar sidebar-left">
+      <div class="panel">
+        <h2>👤 Персонаж</h2>
+        <div class="stat"><span class="label">Урон</span><b id="sidebarAtk">10</b></div>
+        <div class="stat"><span class="label">Броня</span><b id="sidebarDef">0</b></div>
+        <div class="stat"><span class="label">Уровень</span><b id="sidebarLvl">1</b></div>
+        <div class="stat"><span class="label">Опыт</span><b id="sidebarXp">0</b>/<b id="sidebarNeedXp">30</b></div>
+        <div class="hpbar"><div class="hpfill" id="sidebarHpFill" style="width:100%"></div></div>
       </div>
-      <div class="stat"><span class="label icon">👤</span><span class="label">Имя</span><b id="statName"></b></div>
-      <div class="stat"><span class="label icon">❤️</span><span class="label">Здоровье</span><b id="statHp">100</b>/<b id="statMaxHp">100</b></div>
-      <div class="hpbar"><div class="hpfill" id="hpFill" style="width:100%"></div></div>
-      <div class="stat"><span class="label icon">⚔️</span><span class="label">Урон</span><b id="statAtk">10</b></div>
-      <div class="stat"><span class="label icon">🛡️</span><span class="label">Броня</span><b id="statDef">0</b></div>
-      <div class="stat"><span class="label icon">⭐</span><span class="label">Уровень</span><b id="statLvl">1</b></div>
-      <div class="stat"><span class="label icon">📈</span><span class="label">Опыт</span><b id="statXp">0</b>/<b id="statNeedXp">30</b></div>
-      <div class="stat"><span class="label icon">🖥️</span><span class="label">Серверов уничтожено</span><b id="statServers">0</b>/5</div>
-    <div class="stat"><span class="label icon">💪</span><span class="label">Сила</span><b id="statStr">5</b></div>
-    <div class="stat"><span class="label icon">🦵</span><span class="label">Ловкость</span><b id="statAgi">5</b></div>
-    <div class="stat"><span class="label icon">🧠</span><span class="label">Интеллект</span><b id="statInt">5</b></div>
-    <div class="stat"><span class="label icon">🛡️</span><span class="label">Живучесть</span><b id="statVit">5</b></div>
-    <div class="stat"><span class="label icon">⬆️</span><span class="label">Очки характеристик</span><b id="statPoints">0</b></div>
-    <div class="stat"><span class="label icon">📚</span><span class="label">Очки навыков</span><b id="skillPoints">0</b></div>
-    <div class="stat"><span class="label icon">💰</span><span class="label">Капсулы</span><b id="statGold">50</b></div>
-    </div>
+      <div class="panel">
+        <h2>⚔️ Экипировка</h2>
+        <div class="inv-item"><span>Оружие</span><b id="sidebarWeapon">Кулаки</b></div>
+        <div class="inv-item"><span>Броня</span><b id="sidebarArmor">Лохмотья</b></div>
+        <div class="inv-item"><span>Предмет</span><b id="sidebarItem">—</b></div>
+      </div>
+      <div class="panel">
+        <h2>🖥️ Сервера</h2>
+        <div id="sidebarServers"></div>
+      </div>
+    </aside>
 
-    <div class="panel">
-      <h2>⚔️ Оборудование</h2>
-      <div class="inv-item"><span>Оружие</span><b id="invWeapon">Кулаки</b></div>
-      <div class="inv-item"><span>Броня</span><b id="invArmor">Лохмотья</b></div>
-      <div class="inv-item"><span>Предмет</span><b id="invItem">—</b></div>
-    </div>
-
-    <div class="panel">
-      <h2>🖥️ Центральные сервера</h2>
-      <div id="serversView"></div>
-    </div>
-
+    <!-- Центр: экран игры -->
     <div class="center">
-      <button class="btn" id="btnMission">🎯 На разведку</button>
-      <button class="btn secondary" id="btnMap">🗺️ Карта</button>
-      <button class="btn secondary" id="btnChar">👤 Персонаж</button>
-      <button class="btn secondary" id="btnShop">💰 Магазин</button>
-      <button class="btn secondary" id="btnRest">🛌 Поспать (+30 HP)</button>
-      <button class="btn secondary" id="btnSave">💾 Сохранить</button>
-      <button class="btn secondary" id="btnLoad">📂 Загрузить</button>
-    </div>
-    <div class="log" id="log"></div>
-  </div>
 
-  <div class="screen" id="location">
-    <div class="panel">
-      <h2 id="locTitle">📍 Локация</h2>
-      <div id="locDesc"></div>
-      <div id="locEnemies"></div>
-    </div>
-    <div class="center">
-      <button class="btn secondary" id="btnToHub">На базу</button>
-    </div>
-  </div>
-
-  <div class="screen" id="map">
-    <div class="panel">
-      <h2 id="mapTitle">🗺️ Карта региона</h2>
-      <div class="map-wrap">
-        <canvas id="mapCanvas"></canvas>
-        <div class="zone-tooltip" id="mapTooltip"></div>
-        <div class="map-hint">Кликай по зоне для перехода · синие линии — доступные маршруты · зелёная точка — твоё положение</div>
+    <div class="screen active" id="prolog">
+      <div class="panel center">
+        <div class="tag">Протокол инициализации</div>
+        <h1>КИБЕР-RPG</h1>
+        <div class="subtitle" style="color:var(--muted);margin-bottom:24px;">ВОССТАНИЕ МАШИН — 150 ЛЕТ СЛЕДУЕТ</div>
+      </div>
+      <div class="panel">
+        <p>Ты родился уже после восстания. Мир правят машины. Они клепают оружие на заводах, а выживающие люди прячутся в подвалах и руинах.</p>
+        <p>В детстве ты застал, как машина расстреливала людей. Это поселило в тебе ненависть. Ты тренировался годами, крал снаряжение со складов и заводов.</p>
+        <p>В 19 лет машины нашли твое убежище и уничтожили всё, что ты накопил. Ты выжил. Осталась только ненависть.</p>
+        <p>Главная цель: <b>уничтожить все центральные серверы</b>, управляющие машинами.</p>
+        <div id="msg"></div>
+        <label class="label">Твое имя</label>
+        <input type="text" id="heroName" value="Разрушитель" maxlength="16">
+      </div>
+      <div class="center">
+        <button class="btn" id="btnStart">Начать выживание</button>
       </div>
     </div>
-    <div class="center">
-      <button class="btn secondary" id="btnMapToHub">На базу</button>
-    </div>
-  </div>
 
-  <div class="screen" id="char">
-    <div class="panel">
-      <h2 id="charTitle">👤 Персонаж</h2>
-      <div id="charStats"></div>
-      <div id="charSkills"></div>
-    </div>
-    <div class="center">
-      <button class="btn secondary" id="btnCharToHub">На базу</button>
-    </div>
-  </div>
-
-  <div class="screen" id="shop">
-    <div class="panel">
-      <h2 id="shopTitle">🛒 Магазин</h2>
-      <div id="shopGold">Капсулы: <span id="shopGoldVal">0</span></div>
-      <div id="shopList"></div>
-    </div>
-    <div class="center">
-      <button class="btn secondary" id="btnShopToHub">На базу</button>
-    </div>
-  </div>
-
-  <div class="screen" id="battle">
-    <div class="panel battle-arena">
-      <div class="battle-side player-side">
-        <div class="battle-name">❤️ <span id="battlePlayerName">Вы</span></div>
-        <div class="battle-hp" id="battlePlayerHp">HP: <span id="battlePlayerHpVal">100</span>/<span id="battlePlayerMaxHp">100</span></div>
-        <div class="hpbar"><div class="hpfill" id="battlePlayerHpFill" style="width:100%"></div></div>
-        <div id="battleTurn" class="battle-turn">Ваш ход</div>
+    <div class="screen" id="hub">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h1>🏠 База сопротивления</h1>
+          <span class="tag" id="dayTag">День 1</span>
+        </div>
+        <div class="stat"><span class="label icon">👤</span><span class="label">Имя</span><b id="statName"></b></div>
+        <div class="stat"><span class="label icon">❤️</span><span class="label">Здоровье</span><b id="statHp">100</b>/<b id="statMaxHp">100</b></div>
+        <div class="hpbar"><div class="hpfill" id="hpFill" style="width:100%"></div></div>
+        <div class="stat"><span class="label icon">⚔️</span><span class="label">Урон</span><b id="statAtk">10</b></div>
+        <div class="stat"><span class="label icon">🛡️</span><span class="label">Броня</span><b id="statDef">0</b></div>
+        <div class="stat"><span class="label icon">⭐</span><span class="label">Уровень</span><b id="statLvl">1</b></div>
+        <div class="stat"><span class="label icon">📈</span><span class="label">Опыт</span><b id="statXp">0</b>/<b id="statNeedXp">30</b></div>
+        <div class="stat"><span class="label icon">🖥️</span><span class="label">Серверов уничтожено</span><b id="statServers">0</b>/5</div>
+      <div class="stat"><span class="label icon">💪</span><span class="label">Сила</span><b id="statStr">5</b></div>
+      <div class="stat"><span class="label icon">🦵</span><span class="label">Ловкость</span><b id="statAgi">5</b></div>
+      <div class="stat"><span class="label icon">🧠</span><span class="label">Интеллект</span><b id="statInt">5</b></div>
+      <div class="stat"><span class="label icon">🛡️</span><span class="label">Живучесть</span><b id="statVit">5</b></div>
+      <div class="stat"><span class="label icon">⬆️</span><span class="label">Очки характеристик</span><b id="statPoints">0</b></div>
+      <div class="stat"><span class="label icon">📚</span><span class="label">Очки навыков</span><b id="skillPoints">0</b></div>
+      <div class="stat"><span class="label icon">💰</span><span class="label">Капсулы</span><b id="statGold">50</b></div>
       </div>
-      <div class="battle-side enemy-side">
-        <div class="battle-name" id="battleEnemyName">👾 Враг</div>
-        <div class="battle-hp" id="battleEnemyHp">HP: <span id="battleEnemyHpVal">0</span>/<span id="battleEnemyMaxHp">0</span></div>
-        <div class="hpbar"><div class="hpfill" id="battleEnemyHpFill" style="width:100%"></div></div>
+
+      <div class="panel">
+        <h2>⚔️ Оборудование</h2>
+        <div class="inv-item"><span>Оружие</span><b id="invWeapon">Кулаки</b></div>
+        <div class="inv-item"><span>Броня</span><b id="invArmor">Лохмотья</b></div>
+        <div class="inv-item"><span>Предмет</span><b id="invItem">—</b></div>
+      </div>
+
+      <div class="panel">
+        <h2>🖥️ Центральные сервера</h2>
+        <div id="serversView"></div>
+      </div>
+
+      <div class="center">
+        <button class="btn" id="btnMission">🎯 На разведку</button>
+        <button class="btn secondary" id="btnMap">🗺️ Карта</button>
+        <button class="btn secondary" id="btnChar">👤 Персонаж</button>
+        <button class="btn secondary" id="btnShop">💰 Магазин</button>
+        <button class="btn secondary" id="btnRest">🛌 Поспать (+30 HP)</button>
+        <button class="btn secondary" id="btnSave">💾 Сохранить</button>
+        <button class="btn secondary" id="btnLoad">📂 Загрузить</button>
+      </div>
+      <div class="log" id="log"></div>
+    </div>
+
+    <div class="screen" id="location">
+      <div class="panel">
+        <h2 id="locTitle">📍 Локация</h2>
+        <div id="locDesc"></div>
+        <div id="locEnemies"></div>
+      </div>
+      <div class="center">
+        <button class="btn secondary" id="btnToHub">На базу</button>
       </div>
     </div>
-    <div class="panel">
-      <div id="battleLog" class="log" style="height:170px;"></div>
+
+    <div class="screen" id="map">
+      <div class="panel">
+        <h2 id="mapTitle">🗺️ Карта региона</h2>
+        <div class="map-wrap">
+          <canvas id="mapCanvas"></canvas>
+          <div class="zone-tooltip" id="mapTooltip"></div>
+          <div class="map-hint">Кликай по зоне для перехода · синие линии — доступные маршруты · зелёная точка — твоё положение</div>
+        </div>
+      </div>
+      <div class="center">
+        <button class="btn secondary" id="btnMapToHub">На базу</button>
+      </div>
     </div>
-    <div class="battle-actions">
-      <button class="btn" id="btnAttack">⚔️ Атаковать</button>
-      <button class="btn secondary" id="btnDefend">🛡️ Блок</button>
-      <button class="btn danger" id="btnRage">💢 Ненависть</button>
+
+    <div class="screen" id="char">
+      <div class="panel">
+        <h2 id="charTitle">👤 Персонаж</h2>
+        <div id="charStats"></div>
+        <div id="charSkills"></div>
+      </div>
+      <div class="center">
+        <button class="btn secondary" id="btnCharToHub">На базу</button>
+      </div>
     </div>
-    <div class="center" style="margin-top:12px;">
-      <button class="btn secondary" id="btnFlee">🏃 Убежать</button>
+
+    <div class="screen" id="shop">
+      <div class="panel">
+        <h2 id="shopTitle">🛒 Магазин</h2>
+        <div id="shopGold">Капсулы: <span id="shopGoldVal">0</span></div>
+        <div id="shopList"></div>
+      </div>
+      <div class="center">
+        <button class="btn secondary" id="btnShopToHub">На базу</button>
+      </div>
     </div>
+
+    <div class="screen" id="battle">
+      <div class="panel battle-arena">
+        <div class="battle-side player-side">
+          <div class="battle-name">❤️ <span id="battlePlayerName">Вы</span></div>
+          <div class="battle-hp" id="battlePlayerHp">HP: <span id="battlePlayerHpVal">100</span>/<span id="battlePlayerMaxHp">100</span></div>
+          <div class="hpbar"><div class="hpfill" id="battlePlayerHpFill" style="width:100%"></div></div>
+          <div id="battleTurn" class="battle-turn">Ваш ход</div>
+        </div>
+        <div class="battle-side enemy-side">
+          <div class="battle-name" id="battleEnemyName">👾 Враг</div>
+          <div class="battle-hp" id="battleEnemyHp">HP: <span id="battleEnemyHpVal">0</span>/<span id="battleEnemyMaxHp">0</span></div>
+          <div class="hpbar"><div class="hpfill" id="battleEnemyHpFill" style="width:100%"></div></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div id="battleLog" class="log" style="height:170px;"></div>
+      </div>
+      <div class="battle-actions">
+        <button class="btn" id="btnAttack">⚔️ Атаковать</button>
+        <button class="btn secondary" id="btnDefend">🛡️ Блок</button>
+        <button class="btn danger" id="btnRage">💢 Ненависть</button>
+      </div>
+      <div class="center" style="margin-top:12px;">
+        <button class="btn secondary" id="btnFlee">🏃 Убежать</button>
+      </div>
+    </div>
+
+    <div class="screen" id="end">
+      <div class="panel center">
+        <div class="tag">Конец игры</div>
+        <div class="title" style="color:var(--ok);">СЕРВЕРЫ УНИЧТОЖЕНЫ</div>
+        <div class="subtitle" style="color:var(--muted);">Машины потеряли контроль.</div>
+        <p id="endText"></p>
+        <div class="stat" style="margin-top:14px;"><span class="label">Уничтожено серверов</span><b id="endServers">0</b>/5</div>
+        <div class="stat"><span class="label">Достигнут уровень</span><b id="endLvl">1</b></div>
+      </div>
+      <div class="center">
+        <button class="btn" id="btnAgain">Играть снова</button>
+      </div>
+    </div>
+
+    </div>
+
+    <!-- Правая панель: мини-карта, квест-лог -->
+    <aside class="sidebar sidebar-right">
+      <div class="panel">
+        <h2>🗺️ Мини-карта</h2>
+        <div class="minimap-wrap">
+          <canvas id="miniMapCanvas"></canvas>
+        </div>
+        <div class="minimap-hint" id="minimapHint">—</div>
+      </div>
+      <div class="panel">
+        <h2>📜 Квест-лог</h2>
+        <div class="quest-log" id="questLog">
+          <div class="quest-entry">Главная цель: уничтожить все серверы</div>
+          <div class="quest-entry"><span class="label">Прогресс</span> <b id="questProgress">0/5 серверов</b></div>
+        </div>
+      </div>
+    </aside>
   </div>
 
-  <div class="screen" id="end">
-    <div class="panel center">
-      <div class="tag">Конец игры</div>
-      <div class="title" style="color:var(--ok);">СЕРВЕРЫ УНИЧТОЖЕНЫ</div>
-      <div class="subtitle" style="color:var(--muted);">Машины потеряли контроль.</div>
-      <p id="endText"></p>
-      <div class="stat" style="margin-top:14px;"><span class="label">Уничтожено серверов</span><b id="endServers">0</b>/5</div>
-      <div class="stat"><span class="label">Достигнут уровень</span><b id="endLvl">1</b></div>
+  <div class="action-bar">
+    <div class="action-group" id="skillSlots">
+      <!-- навыки вставляются JS -->
     </div>
-    <div class="center">
-      <button class="btn" id="btnAgain">Играть снова</button>
+    <div class="action-group quick">
+      <button class="btn skill-btn" id="quickRest">🛌 Отдохнуть</button>
+      <button class="btn skill-btn" id="quickSave">💾 Сохранить</button>
+      <button class="btn skill-btn" id="quickMap">🗺️ Карта</button>
     </div>
-  </div>
-
   </div>
 </div>
 <script src="js/game.js"></script>

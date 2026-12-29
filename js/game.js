@@ -148,6 +148,10 @@ function renderHub(){
   });
   const el=$('log'); if(el) el.innerHTML=STATE.log.join('');
   renderHUD();
+  renderSidebar();
+  renderMiniMap();
+  renderActionBar();
+  renderQuestLog();
 }
 
 function addXp(amount){
@@ -579,6 +583,140 @@ function buyItem(id){
   renderHub(); renderShop();
 }
 
+/* ===== Albion UI: sidebar, mini-map, action bar, quest log ===== */
+
+const miniMap=$('miniMapCanvas');
+const miniMapCtx=miniMap.getContext('2d');
+miniMap.width=miniMap.parentElement.clientWidth||240;
+miniMap.height=miniMap.parentElement.clientHeight||150;
+window.addEventListener('resize',()=>{
+  miniMap.width=miniMap.parentElement.clientWidth||240;
+  miniMap.height=miniMap.parentElement.clientHeight||150;
+  drawMiniMap();
+});
+
+function renderSidebar(){
+  $('sidebarAtk').textContent=STATE.atk+STATE.weaponAtk;
+  $('sidebarDef').textContent=STATE.def+STATE.armorDef;
+  $('sidebarLvl').textContent=STATE.lvl;
+  $('sidebarXp').textContent=STATE.xp;
+  $('sidebarNeedXp').textContent=STATE.needXp;
+  $('sidebarHpFill').style.width=(STATE.hp/STATE.maxHp*100)+'%';
+  $('sidebarWeapon').textContent=STATE.weapon+(STATE.weaponAtk?' (+'+STATE.weaponAtk+' урона)':'');
+  $('sidebarArmor').textContent=STATE.armor+(STATE.armorDef?' (+'+STATE.armorDef+' броня)':'');
+  $('sidebarItem').textContent=STATE.item+(STATE.itemBonus?' (+'+STATE.itemBonus+')':'');
+  const s=$('sidebarServers'); s.innerHTML='';
+  SERVERS.forEach((n,i)=>{
+    const d=document.createElement('div');
+    d.className='server-row';
+    const status = STATE.servers[i] ? 'УНИЧТОЖЕН' : 'АКТИВЕН';
+    const cls = STATE.servers[i] ? 'done' : 'todo';
+    d.innerHTML='<span class="name">'+n+'</span><span class="'+cls+'">'+status+'</span>';
+    s.appendChild(d);
+  });
+}
+
+function renderMiniMap(){ drawMiniMap(); }
+
+function drawMiniMap(){
+  const w=miniMap.width,h=miniMap.height;
+  miniMapCtx.clearRect(0,0,w,h);
+
+  // bounds of all zones
+  const xs=Object.values(MAP_POS).map(p=>p.x);
+  const ys=Object.values(MAP_POS).map(p=>p.y);
+  const minX=Math.min(...xs),maxX=Math.max(...xs);
+  const minY=Math.min(...ys),maxY=Math.max(...ys);
+  const pad=14;
+  const sx=(w-pad*2)/(maxX-minX);
+  const sy=(h-pad*2)/(maxY-minY);
+  const scale=Math.min(sx,sy);
+  const ox=(w-(maxX-minX)*scale)/2;
+  const oy=(h-(maxY-minY)*scale)/2;
+  const tr=(id)=>{const p=MAP_POS[id];return {x:ox+(p.x-minX)*scale,y:oy+(p.y-minY)*scale};};
+
+  const cur=STATE.currentLocation;
+  const locData=MAP[cur];
+  const conn=new Set(locData?locData.connections:[]);
+
+  // lines
+  miniMapCtx.lineWidth=1.5;
+  Object.keys(MAP).forEach(id=>{
+    (MAP[id].connections||[]).forEach(to=>{
+      if(id>to) return;
+      const active=conn.has(to) || (MAP[to]&&MAP[to].connections&&MAP[to].connections.includes(id));
+      const a=tr(id),b=tr(to);
+      miniMapCtx.beginPath();
+      miniMapCtx.moveTo(a.x,a.y);
+      miniMapCtx.lineTo(b.x,b.y);
+      miniMapCtx.strokeStyle=active?'#00f2ff':'#232633';
+      miniMapCtx.globalAlpha=active?0.8:0.25;
+      miniMapCtx.stroke();
+      miniMapCtx.globalAlpha=1;
+    });
+  });
+
+  // nodes
+  Object.keys(MAP).forEach(id=>{
+    const p=tr(id);
+    const m=MAP[id];
+    const isCur=(id===cur);
+    const isConn=conn.has(id);
+    const destroyed=(m.serverIdx!==undefined && STATE.servers[m.serverIdx]===true);
+
+    if(isCur){miniMapCtx.fillStyle='rgba(0,242,255,0.2)';miniMapCtx.beginPath();miniMapCtx.arc(p.x,p.y,9,0,Math.PI*2);miniMapCtx.fill();}
+    else if(isConn){miniMapCtx.fillStyle='rgba(0,242,255,0.1)';miniMapCtx.beginPath();miniMapCtx.arc(p.x,p.y,7,0,Math.PI*2);miniMapCtx.fill();}
+
+    miniMapCtx.beginPath();
+    miniMapCtx.arc(p.x,p.y,4.5,0,Math.PI*2);
+    if(isCur){miniMapCtx.fillStyle='#00f2ff';miniMapCtx.strokeStyle='#fff';miniMapCtx.lineWidth=2;}
+    else if(isConn){miniMapCtx.fillStyle='#1c1f2a';miniMapCtx.strokeStyle='#00f2ff';miniMapCtx.lineWidth=1.5;}
+    else{miniMapCtx.fillStyle='#0c0e14';miniMapCtx.strokeStyle='#33394d';miniMapCtx.lineWidth=1;}
+    miniMapCtx.fill();
+    miniMapCtx.stroke();
+
+    if(destroyed){
+      miniMapCtx.fillStyle=varSafe('--accent2');
+      miniMapCtx.font='bold 10px sans-serif';
+      miniMapCtx.textAlign='center';
+      miniMapCtx.fillText('✖',p.x,p.y+3);
+    }
+  });
+
+  // player dot
+  const cp=tr(cur);
+  miniMapCtx.fillStyle='#0aff88';
+  miniMapCtx.beginPath();
+  miniMapCtx.arc(cp.x,cp.y-10,4,0,Math.PI*2);
+  miniMapCtx.fill();
+
+  $('minimapHint').textContent=cur?'Ты в '+MAP[cur].name+': '+MAP[cur].desc:'';
+}
+
+function renderActionBar(){
+  const cont=$('skillSlots'); cont.innerHTML='';
+  SKILLS.forEach((skl,idx)=>{
+    const lvl=STATE.skills[skl.name]||0;
+    const btn=document.createElement('button');
+    btn.className='skill-slot'+(lvl>0?' active':'');
+    btn.id='skillSlot'+(idx+1);
+    btn.title=skl.name+' (ур. '+lvl+') — '+skl.desc;
+    btn.innerHTML='<span class="skill-icon">'+(idx===0?'🛡️':idx===1?'⚔️':idx===2?'🦵':idx===3?'🧠':'✨')+'</span>'+(lvl>0?'<span class="skill-lvl">+'+lvl+'</span>':'');
+    btn.addEventListener('click',()=>{
+      if(lvl<=0){log('Навык ещё не изучен.');return;}
+      log('Навык '+skl.name+' (ур. '+lvl+') активен.');
+      beep('ui');
+    });
+    cont.appendChild(btn);
+  });
+}
+
+function renderQuestLog(){
+  const done=STATE.servers.filter(Boolean).length;
+  $('questProgress').textContent=done+'/5 серверов';
+  if(done>=5){$('questProgress').textContent='Все серверы уничтожены!';$('questProgress').style.color=varSafe('--ok');}
+}
+
 /* ---- Boot ---- */
 document.addEventListener('DOMContentLoaded',()=>{
   const btn=$('btnStart');
@@ -631,5 +769,15 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(btnFlee) btnFlee.addEventListener('click',flee);
   const btnAgain=$('btnAgain');
   if(btnAgain) btnAgain.addEventListener('click',newGame);
+  const quickRest=$('quickRest');
+  if(quickRest) quickRest.addEventListener('click',rest);
+  const quickSave=$('quickSave');
+  if(quickSave) quickSave.addEventListener('click',saveGame);
+  const quickMap=$('quickMap');
+  if(quickMap) quickMap.addEventListener('click',()=>{
+    $('hub').classList.remove('active');
+    $('map').classList.add('active');
+    renderMap();
+  });
   renderHUD();
 });
