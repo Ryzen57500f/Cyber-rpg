@@ -66,24 +66,24 @@ const MAP_POS={
 };
 
 const MAP={
-  slums:{name:'Бассы',tier:1,desc:'Тщетные улочки под завалами.',connections:['scrap_yard','factory','sewers'],enemy:0},
-  scrap_yard:{name:'Свалка',tier:1,desc:'Горы металла и старых дроидов.',connections:['slums','downtown','sewers'],enemy:1},
-  factory:{name:'Завод',tier:2,desc:'Сборочные линии машин.',connections:['slums','server_alpha','outpost'],enemy:2},
-  downtown:{name:'Центр города',tier:2,desc:'Руины бывшего центра.',connections:['scrap_yard','power_plant','server_beta','outpost'],enemy:3},
-  power_plant:{name:'Электростанция',tier:2,desc:'Энергоузел города.',connections:['downtown','server_gamma','data_hub'],enemy:2},
-  server_alpha:{name:'Сервер-Альфа',tier:3,desc:'Первый центральный сервер.',connections:['factory','data_hub'],serverIdx:0},
-  server_beta:{name:'Сервер-Бета',tier:3,desc:'Второй сервер узла.',connections:['downtown','server_farm'],serverIdx:1},
-  server_gamma:{name:'Сервер-Гамма',tier:4,desc:'Третий сервер.',connections:['power_plant','old_city','server_farm'],serverIdx:2},
-  old_city:{name:'Старый город',tier:4,desc:'Заброшенные кварталы.',connections:['server_gamma','server_delta','research_lab'],enemy:7},
-  server_delta:{name:'Сервер-Дельта',tier:4,desc:'Четвёртый сервер.',connections:['old_city','core_access','research_lab'],serverIdx:3},
-  core_access:{name:'Проход в ядро',tier:5,desc:'Последняя преграда перед ядром.',connections:['server_delta','server_omega','black_zone'],enemy:8},
-  server_omega:{name:'Сервер-Омега (Ядро)',tier:5,desc:'Главный сервер машин.',connections:['core_access','black_zone'],serverIdx:4},
-  sewers:{name:'Канализация',tier:1,desc:'Тёмные тоннели под городом.',connections:['slums','scrap_yard'],enemy:1},
-  outpost:{name:'Застава сопротивления',tier:2,desc:'Убежище бойцов.',connections:['factory','downtown'],enemy:2},
-  data_hub:{name:'Центр данных',tier:3,desc:'Архивы машин.',connections:['power_plant','server_alpha'],enemy:5},
-  server_farm:{name:'Ферма серверов',tier:3,desc:'Ряды серверных стоек.',connections:['server_beta','server_gamma'],enemy:5},
-  research_lab:{name:'Секретная лаборатория',tier:4,desc:'Эксперименты над киборгами.',connections:['old_city','server_delta'],enemy:7},
-  black_zone:{name:'Чёрная зона',tier:5,desc:'Зона с аномалиями у ядра.',connections:['core_access','server_omega'],enemy:8}
+  slums:{name:'Бассы',tier:1,desc:'Тщетные улочки под завалами.',connections:['scrap_yard','factory','sewers'],enemy:0,resources:['металлолом'],city:false,economicValue:'низкая',visualStyle:'руины',pointsOfInterest:[]},
+  scrap_yard:{name:'Свалка',tier:1,desc:'Горы металла и старых дроидов.',connections:['slums','downtown','sewers'],enemy:1,resources:['металлолом','электроника'],city:false,economicValue:'низкая',visualStyle:'индустриальный мусор',pointsOfInterest:[]},
+  factory:{name:'Завод',tier:2,desc:'Сборочные линии машин.',connections:['slums','server_alpha','outpost'],enemy:2,resources:['компоненты','металл'],city:false,economicValue:'средняя',visualStyle:'заводской цех',pointsOfInterest:[]},
+  downtown:{name:'Центр города',tier:2,desc:'Руины бывшего центра.',connections:['scrap_yard','power_plant','server_beta','outpost'],enemy:3,resources:['компоненты'],city:false,economicValue:'средняя',visualStyle:'городские руины',pointsOfInterest:[]},
+  power_plant:{name:'Электростанция',tier:2,desc:'Энергоузел города.',connections:['downtown','server_gamma','data_hub'],enemy:2,resources:['электроника','топливо'],city:false,economicValue:'высокая',visualStyle:'энергетический узел',pointsOfInterest:[]},
+  server_alpha:{name:'Сервер-Альфа',tier:3,desc:'Первый центральный сервер.',connections:['factory','data_hub'],serverIdx:0,resources:['данные','чипы'],city:false,economicValue:'очень высокая',visualStyle:'серверная',pointsOfInterest:['узел доступа']},
+  server_beta:{name:'Сервер-Бета',tier:3,desc:'Второй сервер узла.',connections:['downtown','server_farm'],serverIdx:1,resources:['данные','чипы'],city:false,economicValue:'очень высокая',visualStyle:'серверная',pointsOfInterest:['узел доступа']},
+  server_gamma:{name:'Сервер-Гамма',tier:4,desc:'Третий сервер.',connections:['power_plant','old_city','server_farm'],serverIdx:2,resources:['данные','чипы','шифры'],city:false,economicValue:'очень высокая',visualStyle:'серверная',pointsOfInterest:['узел доступа']},
+  old_city:{name:'Старый город',tier:4,desc:'Заброшенные кварталы.',connections:['server_gamma','server_delta','research_lab'],enemy:7,resources:['металлолом','компоненты'],city:true,economicValue:'средняя',visualStyle:'городские руины',pointsOfInterest:['пристанище сопротивления']},
+  server_delta:{name:'Сервер-Дельта',tier:4,desc:'Четвёртый сервер.',connections:['old_city','core_access','research_lab'],serverIdx:3,resources:['данные','чипы','шифры'],city:false,economicValue:'очень высокая',visualStyle:'серверная',pointsOfInterest:['узел доступа']},
+  core_access:{name:'Проход в ядро',tier:5,desc:'Последняя преграда перед ядром.',connections:['server_delta','server_omega','black_zone'],enemy:8,resources:['топливо','чипы'],city:false,economicValue:'критическая',visualStyle:'корidor сервера',pointsOfInterest:['шлюз ядра']},
+  server_omega:{name:'Сервер-Омега (Ядро)',tier:5,desc:'Главный сервер машин.',connections:['core_access','black_zone'],serverIdx:4,resources:['данные','чипы','шифры'],city:false,economicValue:'критическая',visualStyle:'серверная ядра',pointsOfInterest:['ядро сети']},
+  sewers:{name:'Канализация',tier:1,desc:'Тёмные тоннели под городом.',connections:['slums','scrap_yard'],enemy:1,resources:['металлолом'],city:false,economicValue:'низкая',visualStyle:'тоннели',pointsOfInterest:[]},
+  outpost:{name:'Застава сопротивления',tier:2,desc:'Убежище бойцов.',connections:['factory','downtown'],enemy:2,resources:['оружие','броня'],city:true,economicValue:'средняя',visualStyle:'лагерь бойцов',pointsOfInterest:['штаб сопротивления']},
+  data_hub:{name:'Центр данных',tier:3,desc:'Архивы машин.',connections:['power_plant','server_alpha'],enemy:5,resources:['данные','шифры'],city:false,economicValue:'высокая',visualStyle:'архив',pointsOfInterest:['хранилище архивов']},
+  server_farm:{name:'Ферма серверов',tier:3,desc:'Ряды серверных стоек.',connections:['server_beta','server_gamma'],enemy:5,resources:['чипы','данные'],city:false,economicValue:'высокая',visualStyle:'серверная',pointsOfInterest:[]},
+  research_lab:{name:'Секретная лаборатория',tier:4,desc:'Эксперименты над киборгами.',connections:['old_city','server_delta'],enemy:7,resources:['чипы','биоматериал'],city:false,economicValue:'высокая',visualStyle:'лаборатория',pointsOfInterest:['лаборатория экспериментов']},
+  black_zone:{name:'Чёрная зона',tier:5,desc:'Зона с аномалиями у ядра.',connections:['core_access','server_omega'],enemy:8,resources:['шифры','артефакты'],city:false,economicValue:'критическая',visualStyle:'аномальная зона',pointsOfInterest:['точка аномалии']}
 };
 
 const SKILLS=[
@@ -425,6 +425,8 @@ function goToLocation(id){
   $('location').classList.add('active');
   $('locTitle').textContent=MAP[id].name;
   $('locDesc').textContent=MAP[id].desc;
+  const info=$('locInfo');
+  info.innerHTML='<span class="loc-info-row">Регион: '+m.visualStyle+'. Опасность: уровень '+m.tier+'. Экономика: '+m.economicValue+'. '+(m.city?'Поселение сопротивления. ':'')+'Ресурсы: '+(m.resources&&m.resources.length?m.resources.join(', '):'—')+'. '+(m.pointsOfInterest&&m.pointsOfInterest.length?'Точки интереса: '+m.pointsOfInterest.join(', ')+'.':'')+'</span>';
   const box=$('locEnemies'); box.innerHTML='';
   const b=document.createElement('div');
   b.className='loc-row';
