@@ -37,34 +37,52 @@ const SERVERS=[
 ];
 
 const ENEMIES=[
-  {name:'Сканер-дроид', icon:'🤖', hp:40, atk:5, def:1, xp:18, loot:['Острый кабель', 2], dropChance:0.5},
-  {name:'Киборг-охранник', icon:'🦾', hp:65, atk:8, def:3, xp:30, loot:['Холодный клинок', 6], dropChance:0.4},
-  {name:'Техник машин', icon:'🔧', hp:55, atk:7, def:2, xp:24, loot:['Усиленные перчатки', 4], dropChance:0.45},
-  {name:'Охранник сервера', icon:'🛡️', hp:90, atk:11, def:5, xp:50, loot:['Кибер-нейросеть', 8], dropChance:0.35},
-  {name:'Прототип охотника', icon:'🐺', hp:125, atk:15, def:8, xp:80, loot:['Плазменный резак', 12], dropChance:0.25}
+  {name:'Сканер-дроид', icon:'🤖', tier:1, hp:40, atk:5, def:1, xp:18, loot:['Острый кабель', 2], dropChance:0.5},
+  {name:'Чумной бот', icon:'🦠', tier:1, hp:35, atk:6, def:0, xp:20, loot:['Острый кабель', 1], dropChance:0.4},
+  {name:'Киборг-охранник', icon:'🦾', tier:2, hp:65, atk:8, def:3, xp:30, loot:['Холодный клинок', 6], dropChance:0.4},
+  {name:'Бронедрон', icon:'🛩️', tier:2, hp:50, atk:7, def:4, xp:28, loot:['Холодный клинок', 3], dropChance:0.35},
+  {name:'Техник машин', icon:'🔧', tier:2, hp:55, atk:7, def:2, xp:24, loot:['Усиленные перчатки', 4], dropChance:0.45},
+  {name:'Охранник сервера', icon:'🛡️', tier:3, hp:90, atk:11, def:5, xp:50, loot:['Кибер-нейросеть', 8], dropChance:0.35},
+  {name:'Снайпер-дроид', icon:'🎯', tier:3, hp:70, atk:12, def:2, xp:45, loot:['Кибер-нейросеть', 4], dropChance:0.3},
+  {name:'Прототип охотника', icon:'🐺', tier:4, hp:125, atk:15, def:8, xp:80, loot:['Плазменный резак', 12], dropChance:0.25},
+  {name:'Киберзомби', icon:'🧟', tier:4, hp:150, atk:10, def:6, xp:70, loot:['Плазменный резак', 6], dropChance:0.2},
+  /* Боссы серверов — tier 5 */
+  {name:'Страж Север-1', icon:'👹', tier:5, hp:300, atk:18, def:10, xp:200, loot:['Плазменный резак', 20], dropChance:1.0, boss:true, serverIdx:0},
+  {name:'Страж Север-2', icon:'👹', tier:5, hp:350, atk:20, def:12, xp:250, loot:['Кибер-нейросеть', 25], dropChance:1.0, boss:true, serverIdx:1},
+  {name:'Страж Север-3', icon:'👹', tier:5, hp:400, atk:22, def:14, xp:300, loot:['Холодный клинок', 30], dropChance:1.0, boss:true, serverIdx:2},
+  {name:'Страж Север-4', icon:'👹', tier:5, hp:450, atk:25, def:16, xp:350, loot:['Усиленные перчатки', 35], dropChance:1.0, boss:true, serverIdx:3},
+  {name:'Страж Ядра', icon:'😈', tier:5, hp:600, atk:30, def:20, xp:500, loot:['Ядерный кристалл', 50], dropChance:1.0, boss:true, serverIdx:4}
 ];
 
-/* Albion-style map: fixed positions for zones + connections */
+/* Albion-style map: fixed positions for zones + connections + tier difficulty */
 const MAP_POS={
-  slums:{x:90,y:420}, scrap_yard:{x:210,y:340}, factory:{x:330,y:410},
-  downtown:{x:460,y:260}, power_plant:{x:170,y:160}, server_alpha:{x:310,y:90},
-  server_beta:{x:560,y:170}, server_gamma:{x:640,y:320}, old_city:{x:570,y:450},
-  server_delta:{x:420,y:500}, core_access:{x:290,y:470}, server_omega:{x:480,y:490}
+  slums:{x:100,y:450}, scrap_yard:{x:220,y:370}, factory:{x:340,y:430},
+  downtown:{x:470,y:280}, power_plant:{x:180,y:180}, server_alpha:{x:320,y:100},
+  server_beta:{x:570,y:180}, server_gamma:{x:650,y:340}, old_city:{x:580,y:470},
+  server_delta:{x:430,y:520}, core_access:{x:300,y:490}, server_omega:{x:490,y:510},
+  sewers:{x:160,y:540}, outpost:{x:260,y:310}, data_hub:{x:390,y:190},
+  server_farm:{x:610,y:250}, research_lab:{x:510,y:420}, black_zone:{x:390,y:580}
 };
 
 const MAP={
-  slums:{name:'Бассы',desc:'Тщетные улочки под завалами.',connections:['scrap_yard','factory'],enemy:0},
-  scrap_yard:{name:'Свалка',desc:'Горы металла и старых дроидов.',connections:['slums','downtown'],enemy:2},
-  factory:{name:'Завод',desc:'Сборочные линии машин.',connections:['slums','server_alpha'],enemy:1},
-  downtown:{name:'Центр города',desc:'Руины бывшего центра.',connections:['scrap_yard','power_plant','server_beta'],enemy:2},
-  server_alpha:{name:'Сервер-Альфа',desc:'Первый центральный сервер.',connections:['factory'],enemy:3,serverIdx:0},
-  power_plant:{name:'Электростанция',desc:'Энергоузел города.',connections:['downtown','server_gamma'],enemy:1},
-  server_beta:{name:'Сервер-Бета',desc:'Второй сервер узла.',connections:['downtown'],enemy:3,serverIdx:1},
-  server_gamma:{name:'Сервер-Гамма',desc:'Третий сервер.',connections:['power_plant','old_city'],enemy:4,serverIdx:2},
-  old_city:{name:'Старый город',desc:'Заброшенные кварталы.',connections:['server_gamma','server_delta'],enemy:2},
-  server_delta:{name:'Сервер-Дельта',desc:'Четвёртый сервер.',connections:['old_city','core_access'],enemy:3,serverIdx:3},
-  core_access:{name:'Проход в ядро',desc:'Последняя преграда перед ядром.',connections:['server_delta','server_omega'],enemy:4},
-  server_omega:{name:'Сервер-Омега (Ядро)',desc:'Главный сервер машин.',connections:['core_access'],enemy:4,serverIdx:4}
+  slums:{name:'Бассы',tier:1,desc:'Тщетные улочки под завалами.',connections:['scrap_yard','factory','sewers'],enemy:0},
+  scrap_yard:{name:'Свалка',tier:1,desc:'Горы металла и старых дроидов.',connections:['slums','downtown','sewers'],enemy:1},
+  factory:{name:'Завод',tier:2,desc:'Сборочные линии машин.',connections:['slums','server_alpha','outpost'],enemy:2},
+  downtown:{name:'Центр города',tier:2,desc:'Руины бывшего центра.',connections:['scrap_yard','power_plant','server_beta','outpost'],enemy:3},
+  power_plant:{name:'Электростанция',tier:2,desc:'Энергоузел города.',connections:['downtown','server_gamma','data_hub'],enemy:2},
+  server_alpha:{name:'Сервер-Альфа',tier:3,desc:'Первый центральный сервер.',connections:['factory','data_hub'],serverIdx:0},
+  server_beta:{name:'Сервер-Бета',tier:3,desc:'Второй сервер узла.',connections:['downtown','server_farm'],serverIdx:1},
+  server_gamma:{name:'Сервер-Гамма',tier:4,desc:'Третий сервер.',connections:['power_plant','old_city','server_farm'],serverIdx:2},
+  old_city:{name:'Старый город',tier:4,desc:'Заброшенные кварталы.',connections:['server_gamma','server_delta','research_lab'],enemy:7},
+  server_delta:{name:'Сервер-Дельта',tier:4,desc:'Четвёртый сервер.',connections:['old_city','core_access','research_lab'],serverIdx:3},
+  core_access:{name:'Проход в ядро',tier:5,desc:'Последняя преграда перед ядром.',connections:['server_delta','server_omega','black_zone'],enemy:8},
+  server_omega:{name:'Сервер-Омега (Ядро)',tier:5,desc:'Главный сервер машин.',connections:['core_access','black_zone'],serverIdx:4},
+  sewers:{name:'Канализация',tier:1,desc:'Тёмные тоннели под городом.',connections:['slums','scrap_yard'],enemy:1},
+  outpost:{name:'Застава сопротивления',tier:2,desc:'Убежище бойцов.',connections:['factory','downtown'],enemy:2},
+  data_hub:{name:'Центр данных',tier:3,desc:'Архивы машин.',connections:['power_plant','server_alpha'],enemy:5},
+  server_farm:{name:'Ферма серверов',tier:3,desc:'Ряды серверных стоек.',connections:['server_beta','server_gamma'],enemy:5},
+  research_lab:{name:'Секретная лаборатория',tier:4,desc:'Эксперименты над киборгами.',connections:['old_city','server_delta'],enemy:7},
+  black_zone:{name:'Чёрная зона',tier:5,desc:'Зона с аномалиями у ядра.',connections:['core_access','server_omega'],enemy:8}
 };
 
 const SKILLS=[
