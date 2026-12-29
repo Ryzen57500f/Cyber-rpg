@@ -79,9 +79,13 @@ p{margin:0 0 14px;opacity:0.95;}
 .log .loot{color:#bb86ff;}
 .hpbar{width:100%;height:12px;background:#14161e;border:1px solid #232633;border-radius:6px;overflow:hidden;margin-top:6px;box-shadow:inset 0 0 8px rgba(0,0,0,0.8);}
 .hpfill{height:100%;background:linear-gradient(90deg,var(--accent2),#ff4488);width:100%;transition:width .3s;}
-.enemy-panel{text-align:center;margin-bottom:16px;}
-.enemy-name{color:var(--accent2);font-size:1.5rem;margin-bottom:6px;text-shadow:var(--glow2);}
-.enemy-hp{color:#c4c7d2;}
+.battle-arena{display:flex;align-items:center;justify-content:space-between;gap:30px;padding:20px 16px;background:#0b0d14;border:1px solid #232633;border-radius:8px;box-shadow:0 0 24px rgba(0,0,0,0.7);margin-bottom:16px;}
+.battle-side{display:flex;flex-direction:column;align-items:center;min-width:170px;}
+.battle-name{color:#e8eaed;font-size:1.15rem;margin-bottom:6px;font-weight:bold;text-shadow:var(--glow);}
+.battle-hp{color:#9aa0b0;font-size:0.85rem;margin-bottom:8px;}
+.battle-turn{color:var(--accent);font-size:0.8rem;margin-top:8px;font-weight:bold;text-shadow:var(--glow);min-height:16px;}
+.hpfill.player{background:linear-gradient(90deg,var(--accent),#00b8e6);box-shadow:0 0 10px rgba(0,242,255,0.6);}
+.hpfill.enemy{background:linear-gradient(90deg,var(--accent2),#ff4488);box-shadow:0 0 10px rgba(255,0,85,0.6);}
 .battle-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:14px;}
 .battle-actions .btn{flex:1;min-width:110px;}
 .inv-item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #1c1f2a;}
@@ -229,13 +233,21 @@ input:focus{border-color:var(--accent);outline:none;}
 </div>
 
 <div class="screen" id="battle">
-  <div class="panel enemy-panel">
-    <div class="enemy-name" id="enemyName">Враг</div>
-    <div class="enemy-hp" id="enemyHp">HP: <span id="enemyHpVal">0</span>/<span id="enemyMaxHp">0</span></div>
-    <div class="hpbar"><div class="hpfill" id="enemyHpFill" style="width:100%"></div></div>
+  <div class="panel battle-arena">
+    <div class="battle-side player-side">
+      <div class="battle-name">❤️ <span id="battlePlayerName">Вы</span></div>
+      <div class="battle-hp" id="battlePlayerHp">HP: <span id="battlePlayerHpVal">100</span>/<span id="battlePlayerMaxHp">100</span></div>
+      <div class="hpbar"><div class="hpfill" id="battlePlayerHpFill" style="width:100%"></div></div>
+      <div id="battleTurn" class="battle-turn">Ваш ход</div>
+    </div>
+    <div class="battle-side enemy-side">
+      <div class="battle-name" id="battleEnemyName">👾 Враг</div>
+      <div class="battle-hp" id="battleEnemyHp">HP: <span id="battleEnemyHpVal">0</span>/<span id="battleEnemyMaxHp">0</span></div>
+      <div class="hpbar"><div class="hpfill" id="battleEnemyHpFill" style="width:100%"></div></div>
+    </div>
   </div>
   <div class="panel">
-    <div id="battleLog" class="log" style="height:160px;"></div>
+    <div id="battleLog" class="log" style="height:170px;"></div>
   </div>
   <div class="battle-actions">
     <button class="btn" id="btnAttack">⚔️ Атаковать</button>
@@ -300,11 +312,11 @@ const SERVERS=[
 ];
 
 const ENEMIES=[
-  {name:'Сканер-дроид', hp:40, atk:5, def:1, xp:18, loot:['Острый кабель', 2], dropChance:0.5},
-  {name:'Киборг-охранник', hp:65, atk:8, def:3, xp:30, loot:['Холодный клинок', 6], dropChance:0.4},
-  {name:'Техник машин', hp:55, atk:7, def:2, xp:24, loot:['Усиленные перчатки', 4], dropChance:0.45},
-  {name:'Охранник сервера', hp:90, atk:11, def:5, xp:50, loot:['Кибер-нейросеть', 8], dropChance:0.35},
-  {name:'Прототип охотника', hp:125, atk:15, def:8, xp:80, loot:['Плазменный резак', 12], dropChance:0.25}
+  {name:'Сканер-дроид', icon:'🤖', hp:40, atk:5, def:1, xp:18, loot:['Острый кабель', 2], dropChance:0.5},
+  {name:'Киборг-охранник', icon:'🦾', hp:65, atk:8, def:3, xp:30, loot:['Холодный клинок', 6], dropChance:0.4},
+  {name:'Техник машин', icon:'🔧', hp:55, atk:7, def:2, xp:24, loot:['Усиленные перчатки', 4], dropChance:0.45},
+  {name:'Охранник сервера', icon:'🛡️', hp:90, atk:11, def:5, xp:50, loot:['Кибер-нейросеть', 8], dropChance:0.35},
+  {name:'Прототип охотника', icon:'🐺', hp:125, atk:15, def:8, xp:80, loot:['Плазменный резак', 12], dropChance:0.25}
 ];
 
 const MAP={
@@ -614,10 +626,16 @@ function startBattle(enemy,serverIdx){
 
 function renderBattle(){
   const e=STATE.enemy;
-  $('enemyName').textContent=e.name;
-  $('enemyHpVal').textContent=e.hp;
-  $('enemyMaxHp').textContent=e.maxHp;
-  $('enemyHpFill').style.width=(e.hp/e.maxHp*100)+'%';
+  $('battleEnemyName').textContent=(e.icon||'👾')+' '+e.name;
+  $('battleEnemyHpVal').textContent=e.hp;
+  $('battleEnemyMaxHp').textContent=e.maxHp;
+  $('battleEnemyHpFill').className='hpfill enemy';
+  $('battleEnemyHpFill').style.width=(e.hp/e.maxHp*100)+'%';
+  $('battlePlayerHpVal').textContent=STATE.hp;
+  $('battlePlayerMaxHp').textContent=STATE.maxHp;
+  $('battlePlayerHpFill').className='hpfill player';
+  $('battlePlayerHpFill').style.width=(STATE.hp/STATE.maxHp*100)+'%';
+  $('battleTurn').textContent='Ваш ход';
 }
 
 function playerAct(action){
@@ -653,6 +671,7 @@ function enemyTurn(){
   battleLog(e.name+' наносит '+dmg+' урона.','dmg');beep('dmg');
   $('hpFill').style.width=(STATE.hp/STATE.maxHp*100)+'%';
   renderBattle();
+  $('battleTurn').textContent='Ход врага…';
   if(STATE.hp<=0){endBattle(false);}
 }
 
