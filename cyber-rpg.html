@@ -118,6 +118,12 @@ input:focus{border-color:var(--accent);outline:none;}
     <div class="stat"><span class="label">Уровень</span><b id="statLvl">1</b></div>
     <div class="stat"><span class="label">Опыт</span><b id="statXp">0</b>/<b id="statNeedXp">30</b></div>
     <div class="stat"><span class="label">Серверов уничтожено</span><b id="statServers">0</b>/5</div>
+  <div class="stat"><span class="label">Сила</span><b id="statStr">5</b></div>
+  <div class="stat"><span class="label">Ловкость</span><b id="statAgi">5</b></div>
+  <div class="stat"><span class="label">Интеллект</span><b id="statInt">5</b></div>
+  <div class="stat"><span class="label">Живучесть</span><b id="statVit">5</b></div>
+  <div class="stat"><span class="label">Очки характеристик</span><b id="statPoints">0</b></div>
+  <div class="stat"><span class="label">Очки навыков</span><b id="skillPoints">0</b></div>
   </div>
 
   <div class="panel">
@@ -135,6 +141,7 @@ input:focus{border-color:var(--accent);outline:none;}
   <div class="center">
     <button class="btn" id="btnMission">На разведку</button>
     <button class="btn secondary" id="btnMap">Карта</button>
+    <button class="btn secondary" id="btnChar">Персонаж</button>
     <button class="btn secondary" id="btnRest">Поспать (+30 HP)</button>
     <button class="btn secondary" id="btnSave">Сохранить</button>
     <button class="btn secondary" id="btnLoad">Загрузить</button>
@@ -160,6 +167,17 @@ input:focus{border-color:var(--accent);outline:none;}
   </div>
   <div class="center">
     <button class="btn secondary" id="btnMapToHub">На базу</button>
+  </div>
+</div>
+
+<div class="screen" id="char">
+  <div class="panel">
+    <h2 id="charTitle">Персонаж</h2>
+    <div id="charStats"></div>
+    <div id="charSkills"></div>
+  </div>
+  <div class="center">
+    <button class="btn secondary" id="btnCharToHub">На базу</button>
   </div>
 </div>
 
@@ -218,7 +236,8 @@ const STATE={
   armor:'Лохмотья', armorDef:0,
   item:'—', itemBonus:0,
   servers:[false,false,false,false,false],
-  day:1, log:[], enemy:null, defend:false, currentLocation:'slums'
+  day:1, log:[], enemy:null, defend:false, currentLocation:'slums',
+  str:5, agi:5, int:5, vit:5, statPoints:0, skillPoints:0, skills:[]
 };
 
 const SERVERS=[
@@ -252,6 +271,13 @@ const MAP={
   server_omega:{name:'Сервер-Омега (Ядро)',desc:'Главный сервер машин.',connections:['core_access'],enemy:4,serverIdx:4}
 };
 
+const SKILLS=[
+  {name:'Крепость',desc:'+25 макс.ХП за уровень',cost:1,maxLvl:5,type:'vit',effect:25},
+  {name:'Силовой удар',desc:'+4 урона за уровень',cost:1,maxLvl:5,type:'str',effect:4},
+  {name:'Ловкость',desc:'+2 брони за уровень',cost:1,maxLvl:5,type:'agi',effect:2},
+  {name:'Кибер-интуиция',desc:'+20% опыта за уровень',cost:1,maxLvl:5,type:'int',effect:20}
+];
+
 function $(id){return document.getElementById(id);}
 
 function log(msg,cls=''){
@@ -282,6 +308,12 @@ function renderHub(){
   $('statXp').textContent=STATE.xp;
   $('statNeedXp').textContent=STATE.needXp;
   $('statServers').textContent=STATE.servers.filter(Boolean).length+'/'+SERVERS.length;
+  $('statStr').textContent=STATE.str;
+  $('statAgi').textContent=STATE.agi;
+  $('statInt').textContent=STATE.int;
+  $('statVit').textContent=STATE.vit;
+  $('statPoints').textContent=STATE.statPoints;
+  $('skillPoints').textContent=STATE.skillPoints;
   $('invWeapon').textContent=STATE.weapon+(STATE.weaponAtk?' (+'+STATE.weaponAtk+' урона)':'');
   $('invArmor').textContent=STATE.armor+(STATE.armorDef?' (+'+STATE.armorDef+' броня)':'');
   $('invItem').textContent=STATE.item+(STATE.itemBonus?' (+'+STATE.itemBonus+')':'');
@@ -308,7 +340,8 @@ function addXp(amount){
     STATE.needXp=Math.floor(STATE.needXp*1.4);
     STATE.maxHp+=25; STATE.hp=STATE.maxHp;
     STATE.atk+=4; STATE.def+=2;
-    log('Повышение уровня! Теперь '+STATE.lvl+'. HP восстановлен.','xp');
+    STATE.statPoints+=2; STATE.skillPoints+=1;
+    log('Повышение уровня! Теперь '+STATE.lvl+'. +2 очка характеристик, +1 очко навыка.','xp');
   }
   renderHub();
 }
@@ -424,6 +457,49 @@ function goToLocation(id){
   b.innerHTML='<span class="name">'+e.name+'</span><span class="todo" style="cursor:pointer">бой</span>';
   b.addEventListener('click',()=>startBattle(e,m.serverIdx));
   box.appendChild(b);
+}
+
+function renderChar(){
+  const s=$('charStats'); if(!s) return;
+  s.innerHTML='';
+  [['Сила','str'],['Ловкость','agi'],['Интеллект','int'],['Живучесть','vit']].forEach(([name,key])=>{
+    const d=document.createElement('div');
+    d.className='stat';
+    d.innerHTML='<span class="label">'+name+'</span><b>'+STATE[key]+'</b> <button class="btn secondary" style="font-size:0.7rem;padding:4px 8px;margin-left:10px" onclick="improveStat(\''+key+'\')">+</button>';
+    s.appendChild(d);
+  });
+  const sk=$('charSkills'); if(!sk) return;
+  sk.innerHTML='';
+  SKILLS.forEach(skl=>{
+    const lvl=STATE.skills[skl.name]||0;
+    const maxed=lvl>=skl.maxLvl;
+    const d=document.createElement('div');
+    d.className='inv-item';
+    let txt=skl.name+' (ур. '+lvl+') — '+skl.desc;
+    if(maxed) txt+=' [макс]';
+    else if(STATE.skillPoints<skl.cost) txt+=' [нужно '+skl.cost+' очка навыка]';
+    d.innerHTML='<span>'+txt+'</span> '+(maxed?'': '<button class="btn secondary" style="font-size:0.7rem;padding:4px 8px;margin-left:10px" onclick="learnSkill(\''+skl.name+'\')">изучить</button>');
+    sk.appendChild(d);
+  });
+}
+
+function improveStat(key){
+  if(STATE.statPoints<=0) return;
+  STATE[key]+=1; STATE.statPoints-=1;
+  renderHub(); renderChar();
+}
+
+function learnSkill(name){
+  const skl=SKILLS.find(s=>s.name===name);
+  if(!skl) return;
+  const lvl=STATE.skills[name]||0;
+  if(lvl>=skl.maxLvl) return;
+  if(STATE.skillPoints<skl.cost) return;
+  STATE.skillPoints-=skl.cost; STATE.skills[name]=lvl+1;
+  if(skl.type==='vit'){STATE.maxHp+=skl.effect; STATE.hp=STATE.maxHp;}
+  else if(skl.type==='str') STATE.atk+=skl.effect;
+  else if(skl.type==='agi') STATE.def+=skl.effect;
+  renderHub(); renderChar();
 }
 
 function startBattle(enemy,serverIdx){
@@ -542,6 +618,14 @@ document.addEventListener('DOMContentLoaded',()=>{
   });
   const btnMapToHub=$('btnMapToHub');
   if(btnMapToHub) btnMapToHub.addEventListener('click',toHub);
+  const btnChar=$('btnChar');
+  if(btnChar) btnChar.addEventListener('click',()=>{
+    $('hub').classList.remove('active');
+    $('char').classList.add('active');
+    renderChar();
+  });
+  const btnCharToHub=$('btnCharToHub');
+  if(btnCharToHub) btnCharToHub.addEventListener('click',toHub);
   const btnAttack=$('btnAttack');
   if(btnAttack) btnAttack.addEventListener('click',()=>playerAct('attack'));
   const btnDefend=$('btnDefend');
