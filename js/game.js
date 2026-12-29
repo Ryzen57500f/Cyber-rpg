@@ -25,7 +25,8 @@ const STATE={
   servers:[false,false,false,false,false],
   day:1, log:[], enemy:null, defend:false, currentLocation:'slums',
   str:5, agi:5, int:5, vit:5, statPoints:0, skillPoints:0, skills:[],
-  gold:50, skillCooldowns:{}, evadeNext:false
+  gold:50, skillCooldowns:{}, evadeNext:false,
+  kills:0, visitedLocations:{slums:true}, questsCompleted:[]
 };
 
 const SERVERS=[
@@ -100,6 +101,13 @@ const ITEMS=[
   {id:'jacket',name:'Кожаная куртка',type:'armor',def:3,price:40,desc:'Броня +3'},
   {id:'vest',name:'Кибержилет',type:'armor',def:7,price:80,desc:'Броня +7'},
   {id:'injector',name:'Инъектор HP',type:'consumable',heal:40,price:25,desc:'Восстановить 40 HP'}
+];
+
+const QUESTS=[
+  {id:'servers',name:'Разрушитель серверов',desc:'Уничтожь все центральные серверы машин.',total:5,reward:{gold:100,xp:300}},
+  {id:'kills',name:'Очистка районов',desc:'Победите 20 врагов.',total:20,reward:{gold:60,xp:150}},
+  {id:'explore',name:'Исследователь',desc:'Посетите 10 зон карты.',total:10,reward:{gold:80,xp:200}},
+  {id:'lvl',name:'Ветеран',desc:'Достигните 5 уровня.',total:5,reward:{gold:50,xp:100}}
 ];
 
 /* ---- DOM helpers ---- */
@@ -223,7 +231,7 @@ function newGame(){
     hp:100,maxHp:100,atk:10,def:0,lvl:1,xp:0,needXp:30,
     weapon:'Кулаки',weaponAtk:0,armor:'Лохмотья',armorDef:0,item:'—',itemBonus:0,
     servers:[false,false,false,false,false],day:1,log:[],enemy:null,defend:false,
-    skillCooldowns:{},evadeNext:false
+    skillCooldowns:{},evadeNext:false,kills:0,visitedLocations:{slums:true},questsCompleted:[]
   });
   localStorage.removeItem('cyberrpg_save');
   $('prolog').classList.remove('active');
@@ -412,6 +420,7 @@ mapCanvas.addEventListener('click',(e)=>{
 
 function goToLocation(id){
   STATE.currentLocation=id;
+  STATE.visitedLocations[id]=true;
   $('map').classList.remove('active');
   $('location').classList.add('active');
   $('locTitle').textContent=MAP[id].name;
@@ -522,6 +531,7 @@ function endBattle(win){
   $('battle').classList.remove('active');
   $('hub').classList.add('active');
   if(win){
+    STATE.kills=(STATE.kills||0)+1;
     addXp(e.xp);
     log('Победа над '+e.name+'.');
     STATE.gold+=15; log('+15 капсул.','loot');
@@ -795,10 +805,56 @@ function useSkill(name){
   setTimeout(enemyTurn,800);
 }
 
+function questProgress(q){
+  if(q.id==='servers') return STATE.servers.filter(Boolean).length;
+  if(q.id==='kills') return STATE.kills||0;
+  if(q.id==='explore') return Object.keys(STATE.visitedLocations||{}).length;
+  if(q.id==='lvl') return STATE.lvl;
+  return 0;
+}
+
 function renderQuestLog(){
-  const done=STATE.servers.filter(Boolean).length;
-  $('questProgress').textContent=done+'/5 серверов';
-  if(done>=5){$('questProgress').textContent='Все серверы уничтожены!';$('questProgress').style.color=varSafe('--ok');}
+  const cont=$('questLog'); if(!cont) return;
+  const completed=(STATE.questsCompleted||[]);
+  cont.innerHTML='';
+  QUESTS.forEach(q=>{
+    const cur=questProgress(q);
+    const done=completed.includes(q.id);
+    const finished=cur>=q.total;
+    const d=document.createElement('div');
+    d.className='quest-entry';
+    const head=document.createElement('div');
+    head.style.display='flex';head.style.justifyContent='space-between';head.style.gap='6px';head.style.marginBottom='2px';
+    const t=document.createElement('div'); t.className='quest-title'; t.textContent=q.name+(done?' ✅':'');
+    head.appendChild(t);
+    if(finished&&!done){
+      const btn=document.createElement('button');
+      btn.className='btn secondary'; btn.style.cssText='font-size:0.7rem;padding:3px 8px'; btn.textContent='Забрать';
+      btn.onclick=()=>claimQuest(q.id);
+      head.appendChild(btn);
+    }
+    const desc=document.createElement('div'); desc.textContent=q.desc;
+    desc.style.fontSize='0.7rem'; desc.style.color='#8a8f9e'; desc.style.margin='2px 0';
+    const prog=document.createElement('div'); prog.style.display='flex';prog.style.alignItems='center';prog.style.gap='6px';prog.style.marginTop='4px';prog.style.fontSize='0.75rem';prog.style.color='#8a8f9e';
+    const num=document.createElement('span'); num.textContent=cur+'/'+q.total;
+    const bar=document.createElement('div'); bar.className='quest-bar';
+    const fill=document.createElement('div'); fill.className='quest-fill'; fill.style.width=Math.min(cur/q.total*100,100)+'%';
+    bar.appendChild(fill); prog.appendChild(num); prog.appendChild(bar);
+    d.appendChild(head); d.appendChild(desc); d.appendChild(prog);
+    cont.appendChild(d);
+  });
+}
+
+function claimQuest(id){
+  if((STATE.questsCompleted||[]).includes(id)) return;
+  const q=QUESTS.find(x=>x.id===id); if(!q) return;
+  if(questProgress(q)<q.total){ log('Квест ещё не завершён.'); return; }
+  STATE.questsCompleted.push(id);
+  STATE.gold+=(q.reward.gold||0);
+  let msg='Награда квеста "'+q.name+'": +'+(q.reward.gold||0)+' капсул';
+  if(q.reward.xp){ msg+=' и +'+q.reward.xp+' опыта'; addXp(q.reward.xp); }
+  log(msg+'.','loot');
+  renderHub();
 }
 
 /* ---- Boot ---- */

@@ -171,3 +171,5 @@ input:focus{border-color:var(--accent);outline:none;}
 .minimap-hint{font-size:0.7rem;color:var(--muted);text-align:center;}
 .quest-log{display:flex;flex-direction:column;gap:6px;font-size:0.8rem;}
 .quest-entry{padding:6px 8px;background:#0a0c14;border:1px solid #1c1f2a;border-radius:4px;color:#c4c7d2;}
+.quest-bar{flex:1;height:6px;background:#161924;border:1px solid #232633;border-radius:3px;overflow:hidden;}
+.quest-fill{height:100%;background:var(--ok);width:0%}
