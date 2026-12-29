@@ -29,7 +29,15 @@ body{
   overflow-x:hidden;
 }
 ::selection{background:var(--accent);color:#000;}
-.screen{display:none;padding:20px 16px;max-width:720px;margin:0 auto;min-height:100vh;}
+.game-shell{display:flex;flex-direction:column;height:100vh;overflow:hidden;}
+.hud{background:linear-gradient(180deg,#0f111a 0%,#0b0d14 100%);border-bottom:2px solid #1c1f2a;box-shadow:0 4px 24px rgba(0,0,0,0.9);z-index:50;padding:10px 18px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center;}
+.hud-left,.hud-right{display:flex;gap:14px;align-items:center;flex-wrap:wrap;}
+.hud-stat{display:flex;align-items:center;gap:7px;padding:7px 12px;background:#0a0c14;border:1px solid #232633;border-radius:5px;min-width:95px;}
+.hud-stat .hud-icon{font-size:1.15rem;}
+.hud-stat b{color:var(--accent);font-family:monospace;font-size:0.95rem;}
+.hud-stat span.hud-label{color:var(--muted);font-size:0.68rem;text-transform:uppercase;letter-spacing:0.6px;}
+.content{flex:1;overflow-y:auto;padding:20px 18px;max-width:720px;margin:0 auto;width:100%;box-sizing:border-box;}
+.screen{display:none;padding:0;min-height:auto;}
 .screen.active{display:block;}
 .center{text-align:center;}
 h1{font-size:2rem;margin-bottom:8px;letter-spacing:3px;text-transform:uppercase;color:var(--accent);text-shadow:var(--glow);}
@@ -95,6 +103,20 @@ input:focus{border-color:var(--accent);outline:none;}
 </style>
 </head>
 <body>
+<div class="game-shell">
+  <div class="hud">
+    <div class="hud-left">
+      <div class="hud-stat"><span class="hud-icon">👤</span><span class="hud-label">имя</span><b id="hudName">Разрушитель</b></div>
+      <div class="hud-stat"><span class="hud-icon">❤️</span><span class="hud-label">здоровье</span><b id="hudHp">100</b>/<b id="hudMaxHp">100</b></div>
+      <div class="hud-stat"><span class="hud-icon">⭐</span><span class="hud-label">уровень</span><b id="hudLvl">1</b></div>
+      <div class="hud-stat"><span class="hud-icon">💰</span><span class="hud-label">капсулы</span><b id="hudGold">50</b></div>
+    </div>
+    <div class="hud-right">
+      <div class="hud-stat"><span class="hud-icon">🖥️</span><span class="hud-label">серверы</span><b id="hudServers">0</b>/5</div>
+      <div class="hud-stat"><span class="hud-icon">📅</span><span class="hud-label">день</span><b id="hudDay">1</b></div>
+    </div>
+  </div>
+  <div class="content">
 
 <div class="screen active" id="prolog">
   <div class="panel center">
@@ -239,6 +261,9 @@ input:focus{border-color:var(--accent);outline:none;}
   </div>
 </div>
 
+  </div>
+</div>
+
 <script>
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 function beep(type){
@@ -365,6 +390,17 @@ function renderHub(){
     s.appendChild(d);
   });
   const el=$('log'); if(el) el.innerHTML=STATE.log.join('');
+  renderHUD();
+}
+
+function renderHUD(){
+  $('hudName').textContent=STATE.name;
+  $('hudHp').textContent=STATE.hp;
+  $('hudMaxHp').textContent=STATE.maxHp;
+  $('hudLvl').textContent=STATE.lvl;
+  $('hudGold').textContent=STATE.gold;
+  $('hudServers').textContent=STATE.servers.filter(Boolean).length+'/'+SERVERS.length;
+  $('hudDay').textContent='День '+STATE.day;
 }
 
 function addXp(amount){
@@ -710,6 +746,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(btnFlee) btnFlee.addEventListener('click',flee);
   const btnAgain=$('btnAgain');
   if(btnAgain) btnAgain.addEventListener('click',newGame);
+  renderHUD();
 });
 </script>
 </body>
