@@ -238,18 +238,18 @@ const ENEMIES=[
 ];
 
 const MAP={
-  slums:{name:'Бассы',desc:'Тщетные улочки под завалами.',connections:['scrap_yard','factory']},
-  scrap_yard:{name:'Свалка',desc:'Горы металла и старых дроидов.',connections:['slums','downtown']},
-  factory:{name:'Завод',desc:'Сборочные линии машин.',connections:['slums','server_alpha']},
-  downtown:{name:'Центр города',desc:'Руины бывшего центра.',connections:['scrap_yard','power_plant','server_beta']},
-  server_alpha:{name:'Сервер-Альфа',desc:'Первый центральный сервер.',connections:['factory']},
-  power_plant:{name:'Электростанция',desc:'Энергоузел города.',connections:['downtown','server_gamma']},
-  server_beta:{name:'Сервер-Бета',desc:'Второй сервер узла.',connections:['downtown']},
-  server_gamma:{name:'Сервер-Гамма',desc:'Третий сервер.',connections:['power_plant','old_city']},
-  old_city:{name:'Старый город',desc:'Заброшенные кварталы.',connections:['server_gamma','server_delta']},
-  server_delta:{name:'Сервер-Дельта',desc:'Четвёртый сервер.',connections:['old_city','core_access']},
-  core_access:{name:'Проход в ядро',desc:'Последняя преграда перед ядром.',connections:['server_delta','server_omega']},
-  server_omega:{name:'Сервер-Омега (Ядро)',desc:'Главный сервер машин.',connections:['core_access']}
+  slums:{name:'Бассы',desc:'Тщетные улочки под завалами.',connections:['scrap_yard','factory'],enemy:0},
+  scrap_yard:{name:'Свалка',desc:'Горы металла и старых дроидов.',connections:['slums','downtown'],enemy:2},
+  factory:{name:'Завод',desc:'Сборочные линии машин.',connections:['slums','server_alpha'],enemy:1},
+  downtown:{name:'Центр города',desc:'Руины бывшего центра.',connections:['scrap_yard','power_plant','server_beta'],enemy:2},
+  server_alpha:{name:'Сервер-Альфа',desc:'Первый центральный сервер.',connections:['factory'],enemy:3,serverIdx:0},
+  power_plant:{name:'Электростанция',desc:'Энергоузел города.',connections:['downtown','server_gamma'],enemy:1},
+  server_beta:{name:'Сервер-Бета',desc:'Второй сервер узла.',connections:['downtown'],enemy:3,serverIdx:1},
+  server_gamma:{name:'Сервер-Гамма',desc:'Третий сервер.',connections:['power_plant','old_city'],enemy:4,serverIdx:2},
+  old_city:{name:'Старый город',desc:'Заброшенные кварталы.',connections:['server_gamma','server_delta'],enemy:2},
+  server_delta:{name:'Сервер-Дельта',desc:'Четвёртый сервер.',connections:['old_city','core_access'],enemy:3,serverIdx:3},
+  core_access:{name:'Проход в ядро',desc:'Последняя преграда перед ядром.',connections:['server_delta','server_omega'],enemy:4},
+  server_omega:{name:'Сервер-Омега (Ядро)',desc:'Главный сервер машин.',connections:['core_access'],enemy:4,serverIdx:4}
 };
 
 function $(id){return document.getElementById(id);}
@@ -419,11 +419,10 @@ function goToLocation(id){
   const box=$('locEnemies'); box.innerHTML='';
   const b=document.createElement('div');
   b.className='loc-row';
-  b.innerHTML='<span class="name">Исследовать</span><span class="todo" style="cursor:pointer">бой</span>';
-  b.addEventListener('click',()=>{
-    const e=ENEMIES[Math.floor(Math.random()*ENEMIES.length)];
-    startBattle(e,null);
-  });
+  const m=MAP[id];
+  const e=ENEMIES[m.enemy||Math.floor(Math.random()*ENEMIES.length)];
+  b.innerHTML='<span class="name">'+e.name+'</span><span class="todo" style="cursor:pointer">бой</span>';
+  b.addEventListener('click',()=>startBattle(e,m.serverIdx));
   box.appendChild(b);
 }
 
@@ -493,11 +492,16 @@ function endBattle(win){
     addXp(e.xp);
     log('Победа над '+e.name+'.');
     if(Math.random()<e.dropChance) giveLoot(e.loot[0],e.loot[1],0,0);
-    const remain=STATE.servers.map((v,i)=>v?null:i).filter(v=>v!==null);
-    if(remain.length && Math.random()<0.4){
-      const target=remain[Math.floor(Math.random()*remain.length)];
-      STATE.servers[target]=true;
-      log('Сервер '+SERVERS[target]+' уничтожен!');
+    if(e._srv!==null && e._srv!==undefined){
+      STATE.servers[e._srv]=true;
+      log('Сервер '+SERVERS[e._srv]+' уничтожен!');
+    }else{
+      const remain=STATE.servers.map((v,i)=>v?null:i).filter(v=>v!==null);
+      if(remain.length && Math.random()<0.4){
+        const target=remain[Math.floor(Math.random()*remain.length)];
+        STATE.servers[target]=true;
+        log('Сервер '+SERVERS[target]+' уничтожен!');
+      }
     }
     if(STATE.servers.every(Boolean)){endGame(true);}
   }else{
