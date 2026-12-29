@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>КИБЕР-RPG: ВОССТАНИЕ МАШИН</title>
+<title>КИБЕР-RPG: ВОССТАНИЕ МАШИН v3.0</title>
 <style>
 :root{
   --bg:#040408;
@@ -134,6 +134,7 @@ input:focus{border-color:var(--accent);outline:none;}
 
   <div class="center">
     <button class="btn" id="btnMission">На разведку</button>
+    <button class="btn secondary" id="btnMap">Карта</button>
     <button class="btn secondary" id="btnRest">Поспать (+30 HP)</button>
     <button class="btn secondary" id="btnSave">Сохранить</button>
     <button class="btn secondary" id="btnLoad">Загрузить</button>
@@ -149,6 +150,16 @@ input:focus{border-color:var(--accent);outline:none;}
   </div>
   <div class="center">
     <button class="btn secondary" id="btnToHub">На базу</button>
+  </div>
+</div>
+
+<div class="screen" id="map">
+  <div class="panel">
+    <h2 id="mapTitle">Карта</h2>
+    <div id="mapView"></div>
+  </div>
+  <div class="center">
+    <button class="btn secondary" id="btnMapToHub">На базу</button>
   </div>
 </div>
 
@@ -207,7 +218,7 @@ const STATE={
   armor:'Лохмотья', armorDef:0,
   item:'—', itemBonus:0,
   servers:[false,false,false,false,false],
-  day:1, log:[], enemy:null, defend:false
+  day:1, log:[], enemy:null, defend:false, currentLocation:'slums'
 };
 
 const SERVERS=[
@@ -225,6 +236,21 @@ const ENEMIES=[
   {name:'Охранник сервера', hp:90, atk:11, def:5, xp:50, loot:['Кибер-нейросеть', 8], dropChance:0.35},
   {name:'Прототип охотника', hp:125, atk:15, def:8, xp:80, loot:['Плазменный резак', 12], dropChance:0.25}
 ];
+
+const MAP={
+  slums:{name:'Бассы',desc:'Тщетные улочки под завалами.',connections:['scrap_yard','factory']},
+  scrap_yard:{name:'Свалка',desc:'Горы металла и старых дроидов.',connections:['slums','downtown']},
+  factory:{name:'Завод',desc:'Сборочные линии машин.',connections:['slums','server_alpha']},
+  downtown:{name:'Центр города',desc:'Руины бывшего центра.',connections:['scrap_yard','power_plant','server_beta']},
+  server_alpha:{name:'Сервер-Альфа',desc:'Первый центральный сервер.',connections:['factory']},
+  power_plant:{name:'Электростанция',desc:'Энергоузел города.',connections:['downtown','server_gamma']},
+  server_beta:{name:'Сервер-Бета',desc:'Второй сервер узла.',connections:['downtown']},
+  server_gamma:{name:'Сервер-Гамма',desc:'Третий сервер.',connections:['power_plant','old_city']},
+  old_city:{name:'Старый город',desc:'Заброшенные кварталы.',connections:['server_gamma','server_delta']},
+  server_delta:{name:'Сервер-Дельта',desc:'Четвёртый сервер.',connections:['old_city','core_access']},
+  core_access:{name:'Проход в ядро',desc:'Последняя преграда перед ядром.',connections:['server_delta','server_omega']},
+  server_omega:{name:'Сервер-Омега (Ядро)',desc:'Главный сервер машин.',connections:['core_access']}
+};
 
 function $(id){return document.getElementById(id);}
 
@@ -364,6 +390,43 @@ function goLocation(){
   });
 }
 
+function renderMap(){
+  const v=$('mapView'); if(!v) return;
+  v.innerHTML='';
+  const cur=STATE.currentLocation;
+  const loc=MAP[cur];
+  const conn=loc?loc.connections:[];
+  Object.keys(MAP).forEach(id=>{
+    const m=MAP[id];
+    const d=document.createElement('div');
+    d.className='loc-row';
+    const active=conn.includes(id);
+    d.innerHTML='<span class="name">'+m.name+'</span><span class="todo">'+(active?'переход':'—')+'</span>';
+    if(active){
+      d.style.cursor='pointer';
+      d.addEventListener('click',()=>goToLocation(id));
+    }
+    v.appendChild(d);
+  });
+}
+
+function goToLocation(id){
+  STATE.currentLocation=id;
+  $('map').classList.remove('active');
+  $('location').classList.add('active');
+  $('locTitle').textContent=MAP[id].name;
+  $('locDesc').textContent=MAP[id].desc;
+  const box=$('locEnemies'); box.innerHTML='';
+  const b=document.createElement('div');
+  b.className='loc-row';
+  b.innerHTML='<span class="name">Исследовать</span><span class="todo" style="cursor:pointer">бой</span>';
+  b.addEventListener('click',()=>{
+    const e=ENEMIES[Math.floor(Math.random()*ENEMIES.length)];
+    startBattle(e,null);
+  });
+  box.appendChild(b);
+}
+
 function startBattle(enemy,serverIdx){
   STATE.enemy={...enemy, hp:enemy.hp, maxHp:enemy.hp, _srv:serverIdx};
   STATE.defend=false;
@@ -467,6 +530,14 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(btnLoad) btnLoad.addEventListener('click',loadGame);
   const btnToHub=$('btnToHub');
   if(btnToHub) btnToHub.addEventListener('click',toHub);
+  const btnMap=$('btnMap');
+  if(btnMap) btnMap.addEventListener('click',()=>{
+    $('hub').classList.remove('active');
+    $('map').classList.add('active');
+    renderMap();
+  });
+  const btnMapToHub=$('btnMapToHub');
+  if(btnMapToHub) btnMapToHub.addEventListener('click',toHub);
   const btnAttack=$('btnAttack');
   if(btnAttack) btnAttack.addEventListener('click',()=>playerAct('attack'));
   const btnDefend=$('btnDefend');
