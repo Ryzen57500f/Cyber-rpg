@@ -137,8 +137,8 @@ function renderHUD(){
   $('hudMaxHp').textContent=STATE.maxHp;
   $('hudLvl').textContent=STATE.lvl;
   $('hudGold').textContent=STATE.gold;
-  $('hudServers').textContent=STATE.servers.filter(Boolean).length+'/'+SERVERS.length;
-  $('hudDay').textContent='День '+STATE.day;
+  $('hudServers').textContent=STATE.servers.filter(Boolean).length;
+  $('hudDay').textContent=STATE.day;
 }
 
 function renderHub(){
@@ -151,7 +151,7 @@ function renderHub(){
   $('statLvl').textContent=STATE.lvl;
   $('statXp').textContent=STATE.xp;
   $('statNeedXp').textContent=STATE.needXp;
-  $('statServers').textContent=STATE.servers.filter(Boolean).length+'/'+SERVERS.length;
+  $('statServers').textContent=STATE.servers.filter(Boolean).length;
   $('statStr').textContent=STATE.str;
   $('statAgi').textContent=STATE.agi;
   $('statInt').textContent=STATE.int;
@@ -276,7 +276,7 @@ function drawMap(){
   const conn=new Set(locData?locData.connections:[]);
 
   // draw connection lines
-  mapCtx.strokeStyle='#232633';
+  mapCtx.strokeStyle='#3a2a16';
   mapCtx.lineWidth=2;
   Object.keys(MAP).forEach(id=>{
     const p1=MAP_POS[id];
@@ -290,7 +290,7 @@ function drawMap(){
       mapCtx.beginPath();
       mapCtx.moveTo(p1.x,p1.y);
       mapCtx.lineTo(p2.x,p2.y);
-      mapCtx.strokeStyle=active?'#00f2ff':'#232633';
+      mapCtx.strokeStyle=active?'#ffd36b':'#3a2a16';
       mapCtx.lineWidth=active?3:2;
       mapCtx.globalAlpha=active?0.9:0.35;
       mapCtx.stroke();
@@ -308,15 +308,15 @@ function drawMap(){
     const isDestroyed = (m.serverIdx!==undefined && STATE.servers[m.serverIdx]===true) || false;
 
     // node glow
-    if(isCur){mapCtx.fillStyle='rgba(0,242,255,0.25)';mapCtx.beginPath();mapCtx.arc(p.x,p.y,24,0,Math.PI*2);mapCtx.fill();}
-    else if(isConn){mapCtx.fillStyle='rgba(0,242,255,0.12)';mapCtx.beginPath();mapCtx.arc(p.x,p.y,20,0,Math.PI*2);mapCtx.fill();}
+    if(isCur){mapCtx.fillStyle='rgba(255,211,107,0.25)';mapCtx.beginPath();mapCtx.arc(p.x,p.y,24,0,Math.PI*2);mapCtx.fill();}
+    else if(isConn){mapCtx.fillStyle='rgba(255,211,107,0.12)';mapCtx.beginPath();mapCtx.arc(p.x,p.y,20,0,Math.PI*2);mapCtx.fill();}
 
     // node circle
     mapCtx.beginPath();
     mapCtx.arc(p.x,p.y,13,0,Math.PI*2);
     if(isCur){mapCtx.fillStyle=varSafe('--accent');mapCtx.strokeStyle='#fff';mapCtx.lineWidth=3;}
-    else if(isConn){mapCtx.fillStyle='#1c1f2a';mapCtx.strokeStyle=varSafe('--accent');mapCtx.lineWidth=2;}
-    else{mapCtx.fillStyle='#0c0e14';mapCtx.strokeStyle='#33394d';mapCtx.lineWidth=1.5;}
+    else if(isConn){mapCtx.fillStyle='#5a4026';mapCtx.strokeStyle=varSafe('--accent');mapCtx.lineWidth=2;}
+    else{mapCtx.fillStyle='#2a1d10';mapCtx.strokeStyle='#8a7048';mapCtx.lineWidth=1.5;}
     mapCtx.fill();
     mapCtx.stroke();
 
@@ -335,7 +335,7 @@ function drawMap(){
     mapCtx.fillText(zoneEmoji(id),p.x,p.y+1);
 
     // label under node
-    mapCtx.fillStyle=isCur?'#00f2ff':(isConn?'#c4c7d2':'#555');
+    mapCtx.fillStyle=isCur?'#ffd36b':(isConn?'#fff1c8':'#d6c49a');
     mapCtx.font='bold 11px sans-serif';
     mapCtx.fillText(m.name,p.x,p.y+24);
   });
@@ -367,7 +367,7 @@ function drawMap(){
 }
 
 function varSafe(name){
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()||'#00f2ff';
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()||'#ffd36b';
 }
 
 function zoneEmoji(id){
@@ -558,7 +558,7 @@ function endBattle(win){
 function endGame(win){
   $('hub').classList.remove('active');
   $('end').classList.add('active');
-  $('endServers').textContent=STATE.servers.filter(Boolean).length+'/'+SERVERS.length;
+  $('endServers').textContent=STATE.servers.filter(Boolean).length;
   $('endLvl').textContent=STATE.lvl;
   $('endText').textContent=win?
     'Все центральные серверы уничтожены. Машины потеряли контроль. Люди снова могут дышать. Мир еще не исправлен, но начало положено.':
@@ -703,7 +703,7 @@ function drawMiniMap(){
       miniMapCtx.beginPath();
       miniMapCtx.moveTo(a.x,a.y);
       miniMapCtx.lineTo(b.x,b.y);
-      miniMapCtx.strokeStyle=active?'#00f2ff':'#232633';
+      miniMapCtx.strokeStyle=active?'#ffd36b':'#3a2a16';
       miniMapCtx.globalAlpha=active?0.8:0.25;
       miniMapCtx.stroke();
       miniMapCtx.globalAlpha=1;
@@ -718,14 +718,14 @@ function drawMiniMap(){
     const isConn=conn.has(id);
     const destroyed=(m.serverIdx!==undefined && STATE.servers[m.serverIdx]===true);
 
-    if(isCur){miniMapCtx.fillStyle='rgba(0,242,255,0.2)';miniMapCtx.beginPath();miniMapCtx.arc(p.x,p.y,9,0,Math.PI*2);miniMapCtx.fill();}
-    else if(isConn){miniMapCtx.fillStyle='rgba(0,242,255,0.1)';miniMapCtx.beginPath();miniMapCtx.arc(p.x,p.y,7,0,Math.PI*2);miniMapCtx.fill();}
+    if(isCur){miniMapCtx.fillStyle='rgba(255,211,107,0.2)';miniMapCtx.beginPath();miniMapCtx.arc(p.x,p.y,9,0,Math.PI*2);miniMapCtx.fill();}
+    else if(isConn){miniMapCtx.fillStyle='rgba(255,211,107,0.1)';miniMapCtx.beginPath();miniMapCtx.arc(p.x,p.y,7,0,Math.PI*2);miniMapCtx.fill();}
 
     miniMapCtx.beginPath();
     miniMapCtx.arc(p.x,p.y,4.5,0,Math.PI*2);
-    if(isCur){miniMapCtx.fillStyle='#00f2ff';miniMapCtx.strokeStyle='#fff';miniMapCtx.lineWidth=2;}
-    else if(isConn){miniMapCtx.fillStyle='#1c1f2a';miniMapCtx.strokeStyle='#00f2ff';miniMapCtx.lineWidth=1.5;}
-    else{miniMapCtx.fillStyle='#0c0e14';miniMapCtx.strokeStyle='#33394d';miniMapCtx.lineWidth=1;}
+    if(isCur){miniMapCtx.fillStyle='#ffd36b';miniMapCtx.strokeStyle='#fff';miniMapCtx.lineWidth=2;}
+    else if(isConn){miniMapCtx.fillStyle='#5a4026';miniMapCtx.strokeStyle='#ffd36b';miniMapCtx.lineWidth=1.5;}
+    else{miniMapCtx.fillStyle='#2a1d10';miniMapCtx.strokeStyle='#8a7048';miniMapCtx.lineWidth=1;}
     miniMapCtx.fill();
     miniMapCtx.stroke();
 
