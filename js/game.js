@@ -25,7 +25,7 @@ const STATE={
   servers:[false,false,false,false,false],
   day:1, log:[], enemy:null, defend:false, currentLocation:'slums',
   str:5, agi:5, int:5, vit:5, statPoints:0, skillPoints:0, skills:[],
-  gold:50
+  gold:50, skillCooldowns:{}, evadeNext:false
 };
 
 const SERVERS=[
@@ -204,7 +204,8 @@ function newGame(){
     name:$('#heroName')?$('#heroName').value||'Разрушитель':'Разрушитель',
     hp:100,maxHp:100,atk:10,def:0,lvl:1,xp:0,needXp:30,
     weapon:'Кулаки',weaponAtk:0,armor:'Лохмотья',armorDef:0,item:'—',itemBonus:0,
-    servers:[false,false,false,false,false],day:1,log:[],enemy:null,defend:false
+    servers:[false,false,false,false,false],day:1,log:[],enemy:null,defend:false,
+    skillCooldowns:{},evadeNext:false
   });
   localStorage.removeItem('cyberrpg_save');
   $('prolog').classList.remove('active');
@@ -410,7 +411,7 @@ function goToLocation(id){
 /* ---- Location & Battle ---- */
 function startBattle(enemy,serverIdx){
   STATE.enemy={...enemy, hp:enemy.hp, maxHp:enemy.hp, _srv:serverIdx};
-  STATE.defend=false;
+  STATE.defend=false;STATE.evadeNext=false;
   $('location').classList.remove('active');
   $('battle').classList.add('active');
   renderBattle();
@@ -429,6 +430,30 @@ function renderBattle(){
   $('battlePlayerHpFill').className='hpfill player';
   $('battlePlayerHpFill').style.width=(STATE.hp/STATE.maxHp*100)+'%';
   $('battleTurn').textContent='Ваш ход';
+  // уменьшаем перезарядку скилов в начале хода игрока
+  Object.keys(STATE.skillCooldowns).forEach(k=>{
+    if(STATE.skillCooldowns[k]>0) STATE.skillCooldowns[k]--;
+  });
+  renderBattleSkills();
+}
+
+function renderBattleSkills(){
+  const cont=$('battleSkills'); if(!cont) return;
+  cont.innerHTML='';
+  SKILLS.forEach((skl,idx)=>{
+    const lvl=STATE.skills[skl.name]||0;
+    const cd=STATE.skillCooldowns[skl.name]||0;
+    const ready=lvl>0 && cd<=0;
+    const btn=document.createElement('button');
+    btn.className='btn '+(!ready?'disabled':'')+(idx===1?' danger':'');
+    btn.disabled=!ready;
+    btn.title=skl.name+' (ур. '+lvl+') — '+skl.desc;
+    let label=skl.name;
+    if(cd>0) label+=' ('+cd+')';
+    btn.textContent=label;
+    btn.addEventListener('click',()=>useSkill(skl.name));
+    cont.appendChild(btn);
+  });
 }
 
 function playerAct(action){
@@ -459,6 +484,7 @@ function playerAct(action){
 function enemyTurn(){
   const e=STATE.enemy;
   let dmg=Math.max(1,e.atk-Math.floor((STATE.def+STATE.armorDef)/2));
+  if(STATE.evadeNext){STATE.evadeNext=false;battleLog('Вы увернулись от атаки!');renderBattle();$('battleTurn').textContent='Ваш ход';return;}
   if(STATE.defend){dmg=Math.floor(dmg/2);STATE.defend=false;battleLog('Блок поглотил часть урона.');}
   STATE.hp-=dmg;
   battleLog(e.name+' наносит '+dmg+' урона.','dmg');beep('dmg');
@@ -697,18 +723,58 @@ function renderActionBar(){
   const cont=$('skillSlots'); cont.innerHTML='';
   SKILLS.forEach((skl,idx)=>{
     const lvl=STATE.skills[skl.name]||0;
+    const cd=STATE.skillCooldowns[skl.name]||0;
     const btn=document.createElement('button');
-    btn.className='skill-slot'+(lvl>0?' active':'');
+    btn.className='skill-slot'+(lvl>0 && cd<=0?' active':(cd>0?' cooldown':''));
     btn.id='skillSlot'+(idx+1);
     btn.title=skl.name+' (ур. '+lvl+') — '+skl.desc;
-    btn.innerHTML='<span class="skill-icon">'+(idx===0?'🛡️':idx===1?'⚔️':idx===2?'🦵':idx===3?'🧠':'✨')+'</span>'+(lvl>0?'<span class="skill-lvl">+'+lvl+'</span>':'');
+    btn.innerHTML='<span class="skill-icon">'+(idx===0?'🛡️':idx===1?'⚔️':idx===2?'🦵':idx===3?'🧠':'✨')+'</span>'+(lvl>0?'<span class="skill-lvl">+'+lvl+'</span>':'')+(cd>0?'<span class="skill-cd">'+cd+'</span>':'');
     btn.addEventListener('click',()=>{
       if(lvl<=0){log('Навык ещё не изучен.');return;}
-      log('Навык '+skl.name+' (ур. '+lvl+') активен.');
-      beep('ui');
+      if(cd>0){log(skl.name+' на перезарядке ('+cd+' хода).');return;}
+      useSkill(skl.name);
     });
     cont.appendChild(btn);
   });
+}
+
+function useSkill(name){
+  const skl=SKILLS.find(s=>s.name===name);
+  if(!skl) return;
+  const lvl=STATE.skills[name]||0;
+  if(lvl<=0){log('Навык не изучен.');return;}
+  const cd=STATE.skillCooldowns[name]||0;
+  if(cd>0){log(name+' на перезарядке.');return;}
+  const e=STATE.enemy;
+  let dmg=0,text='';
+  if(name==='Крепость'){
+    dmg=20+lvl*10;
+    STATE.hp=Math.min(STATE.maxHp,STATE.hp+dmg);
+    text='Крепость: восстановлено '+dmg+' HP.';
+    battleLog(text,'heal');beep('heal');
+    STATE.skillCooldowns[name]=2;
+  }else if(name==='Силовой удар'){
+    dmg=Math.max(1,(STATE.atk+STATE.weaponAtk)*1.5-Math.floor(e.def/2));
+    e.hp-=dmg;
+    text='Силовой удар! '+Math.floor(dmg)+' урона '+e.name+'.';
+    battleLog(text,'dmg');beep('hit');
+    STATE.skillCooldowns[name]=2;
+  }else if(name==='Ловкость'){
+    STATE.evadeNext=true;
+    text='Ловкость: следующий удар будет увернут.';
+    battleLog(text);beep('ui');
+    STATE.skillCooldowns[name]=3;
+  }else if(name==='Кибер-интуиция'){
+    dmg=Math.max(1,10+lvl*5);
+    e.hp-=dmg;
+    text='Кибер-интуиция: '+Math.floor(dmg)+' урона по ядру '+e.name+'.';
+    battleLog(text,'dmg');beep('hit');
+    STATE.skillCooldowns[name]=2;
+  }
+  $('hpFill').style.width=(STATE.hp/STATE.maxHp*100)+'%';
+  renderBattle();
+  if(e.hp<=0){endBattle(true);return;}
+  setTimeout(enemyTurn,800);
 }
 
 function renderQuestLog(){
