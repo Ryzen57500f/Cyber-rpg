@@ -488,6 +488,8 @@ function playerAct(action){
   let dmg=0,text='';
   if(action==='attack'){
     dmg=Math.max(1,STATE.atk+STATE.weaponAtk-Math.floor(e.def/2));
+    const critChance=Math.min(50,STATE.agi*2);
+    if(Math.random()*100<critChance){dmg=Math.floor(dmg*1.5);text+=' КРИТ! ';}
     e.hp-=dmg;
     text='Вы наносите '+dmg+' урона '+e.name+'.';
     battleLog(text);beep('hit');
@@ -512,6 +514,8 @@ function enemyTurn(){
   const e=STATE.enemy;
   let dmg=Math.max(1,e.atk-Math.floor((STATE.def+STATE.armorDef)/2));
   if(STATE.evadeNext){STATE.evadeNext=false;battleLog('Вы увернулись от атаки!');renderBattle();$('battleTurn').textContent='Ваш ход';return;}
+  const dodgeChance=Math.min(40,STATE.agi*1.5);
+  if(Math.random()*100<dodgeChance){battleLog('Вы увернулись от атаки врага!');renderBattle();$('battleTurn').textContent='Ваш ход';return;}
   if(STATE.defend){dmg=Math.floor(dmg/2);STATE.defend=false;battleLog('Блок поглотил часть урона.');}
   STATE.hp-=dmg;
   battleLog(e.name+' наносит '+dmg+' урона.','dmg');beep('dmg');
@@ -577,6 +581,16 @@ function renderChar(){
   });
   const sk=$('charSkills'); if(!sk) return;
   sk.innerHTML='';
+  const critChance=Math.min(50,STATE.agi*2);
+  const dodgeChance=Math.min(40,STATE.agi*1.5);
+  const d1=document.createElement('div');
+  d1.className='stat';
+  d1.innerHTML='<span class="label">Крит. шанс</span><b>'+critChance.toFixed(0)+'%</b>';
+  s.appendChild(d1);
+  const d2=document.createElement('div');
+  d2.className='stat';
+  d2.innerHTML='<span class="label">Шанс уворота</span><b>'+dodgeChance.toFixed(0)+'%</b>';
+  s.appendChild(d2);
   SKILLS.forEach(skl=>{
     const lvl=STATE.skills[skl.name]||0;
     const maxed=lvl>=skl.maxLvl;
