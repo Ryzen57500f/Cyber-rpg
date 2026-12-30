@@ -173,6 +173,14 @@ const CRAFTING_RECIPES=[
   {id:'craft_gloves',name:'Усиленные перчатки',type:'weapon',atk:12,result:'gloves',cost:{'металл':3,'чипы':2},desc:'Урон +12'}
 ];
 
+/* Случайные события при переходах между регионами (Этап 5) */
+const EVENTS=[
+  {id:'supply_drop',name:'Запасные припасы',chance:0.30,desc:'Нашли заброшенный ящик с припасами.',type:'loot'},
+  {id:'drone_raid',name:'Налет дроидов',chance:0.20,desc:'Дроиды атаковали на пути.',type:'dmg'},
+  {id:'anomaly',name:'Аномалия',chance:0.15,desc:'Прошли через аномальную зону.',type:'buff'},
+  {id:'nothing',name:'Тихий переход',chance:0.35,desc:'Перешли без происшествий.',type:'none'}
+];
+
 /* Торговцы по городам (Этап 3.1) — фиксированный ассортимент и модификатор цены */
 const TRADERS=[
   {cityId:'downtown', name:'Торговец', items:['cable','blade','jacket','injector'], priceMod:1.0},
@@ -195,5 +203,5 @@ const TRADE_SELL_BACK=0.5;
 
 /* Экспорт данных для Node-тестов (в браузере module не определен — код не выполнится) */
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { STATE, SERVERS, ENEMIES, MAP_POS, MAP, SKILLS, ITEMS, QUESTS, RESOURCE_ICONS, RESOURCE_TYPES, CRAFTING_RECIPES, TRADERS, ECONOMY_BUY_MOD, TRADE_SELL_BACK };
+  module.exports = { STATE, SERVERS, ENEMIES, MAP_POS, MAP, SKILLS, ITEMS, QUESTS, RESOURCE_ICONS, RESOURCE_TYPES, CRAFTING_RECIPES, TRADERS, ECONOMY_BUY_MOD, TRADE_SELL_BACK, EVENTS };
 }

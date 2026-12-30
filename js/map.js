@@ -264,8 +264,9 @@ window.addEventListener('mousemove',(e)=>{
 
 window.addEventListener('mouseup',()=>{isDragging=false;});
 
-function goToLocation(id){
+function goToLocation(id, skipEvent=false){
   STATE.currentLocation=id;
+  if(!skipEvent) triggerEvent();
   STATE.visitedLocations[id]=true;
   $('map').classList.remove('active');
   $('location').classList.add('active');
@@ -341,7 +342,35 @@ function gatherResources(locationId){
   });
   addXp(collected.length*5);
   renderHub();
-  goToLocation(locationId);
+  goToLocation(locationId, true);
+}
+
+/* ===== Случайные события при переходах (Этап 5) ===== */
+function triggerEvent(){
+  const roll=Math.random();
+  let cumulative=0;
+  let selected=EVENTS[EVENTS.length-1];
+  for(const ev of EVENTS){
+    cumulative+=ev.chance;
+    if(roll<cumulative){selected=ev;break;}
+  }
+  if(selected.type==='loot'){
+    const allRes=Object.keys(RESOURCE_TYPES);
+    const res=allRes[Math.floor(Math.random()*allRes.length)];
+    STATE.resources[res]=(STATE.resources[res]||0)+1;
+    log('Событие: '+selected.desc+'. Нашли '+resourceIcon(res)+' '+res+'.','loot');
+    addXp(5);
+  }else if(selected.type==='dmg'){
+    const dmg=Math.floor(STATE.maxHp*0.15);
+    STATE.hp=Math.max(1,STATE.hp-dmg);
+    log('Событие: '+selected.desc+'. Потеряно '+dmg+' HP.','dmg');
+  }else if(selected.type==='buff'){
+    STATE.hp=Math.min(STATE.maxHp,STATE.hp+10);
+    log('Событие: '+selected.desc+'. Восстановлено 10 HP.','heal');
+  }else{
+    log('Событие: '+selected.desc+'.');
+  }
+  renderHub();
 }
 
 function explorePOI(locationId,poi){
