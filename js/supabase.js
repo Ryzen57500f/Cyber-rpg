@@ -20,3 +20,12 @@ function getSupabase(){
   if(!sbClient) sbClient = initSupabase();
   return sbClient;
 }
+
+/* Получить текущую сессию (access_token для авторизации на сервере) */
+async function getSession(){
+  const sb = getSupabase();
+  if(!sb) return null;
+  const { data: { session }, error } = await sb.auth.getSession();
+  if(error || !session) return null;
+  return session;
+}

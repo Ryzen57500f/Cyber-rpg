@@ -8,38 +8,31 @@ let wsPlayerId = null;
 let wsUsername = null;
 let wsAuthOk = false;
 
-function connectWebSocket(){
+async function connectWebSocket(){
   if(!window.WebSocket){ console.warn('WebSocket не поддерживается браузером.'); return; }
   try{
     gameSocket = new WebSocket(WS_URL);
-    gameSocket.onopen = ()=>{
+    gameSocket.onopen = async ()=>{
       console.log('WebSocket соединение открыто.');
       const sb = getSupabase ? getSupabase() : null;
+      let playerId = 'anon_' + Math.random().toString(36).slice(2,8);
+      let username = 'Игрок';
+      let token = '';
+
       if(sb){
-        sb.auth.getUser().then(({data:{user},error})=>{
-          if(user && !error){
-            wsPlayerId = user.id;
-            wsUsername = user.user_metadata && user.user_metadata.full_name ? user.user_metadata.full_name : (user.email || 'Игрок');
-            wsAuthOk = true;
-            gameSocket.send(JSON.stringify({type:'auth', playerId: wsPlayerId, username: wsUsername, token: sb.session?.access_token || ''}));
-          }else{
-            wsPlayerId = 'anon_' + Math.random().toString(36).slice(2,8);
-            wsUsername = 'Игрок';
-            wsAuthOk = false;
-            gameSocket.send(JSON.stringify({type:'auth', playerId: wsPlayerId, username: wsUsername, token: ''}));
+        const session = await getSession();
+        if(session){
+          const { data: { user } } = await sb.auth.getUser();
+          if(user){
+            playerId = user.id;
+            username = user.user_metadata?.full_name || user.email || 'Игрок';
+            token = session.access_token;
           }
-        }).catch(()=>{
-          wsPlayerId = 'anon_' + Math.random().toString(36).slice(2,8);
-          wsUsername = 'Игрок';
-          wsAuthOk = false;
-          gameSocket.send(JSON.stringify({type:'auth', playerId: wsPlayerId, username: wsUsername, token: ''}));
-        });
-      }else{
-        wsPlayerId = 'anon_' + Math.random().toString(36).slice(2,8);
-        wsUsername = 'Игрок';
-        wsAuthOk = false;
-        gameSocket.send(JSON.stringify({type:'auth', playerId: wsPlayerId, username: wsUsername, token: ''}));
+        }
       }
+
+      // Отправляем auth, wsAuthOk станет true только после подтверждения сервером (auth_ok)
+      gameSocket.send(JSON.stringify({type:'auth', playerId, username, token}));
     };
     gameSocket.onmessage = (event)=>{
       let msg;
@@ -49,6 +42,7 @@ function connectWebSocket(){
     gameSocket.onclose = ()=>{
       console.log('WebSocket соединение закрыто. Бой работает в локальном режиме.');
       gameSocket = null;
+      wsAuthOk = false;
     };
     gameSocket.onerror = (e)=>{
       console.warn('WebSocket ошибка:', e);
@@ -71,8 +65,8 @@ function handleServerMessage(msg){
     case 'auth_ok':
       wsPlayerId = msg.playerId;
       wsUsername = msg.username;
-      wsAuthOk = msg.auth !== false;
-      console.log('WS авторизация:', msg.username);
+      wsAuthOk = true; // Сервер подтвердил авторизацию
+      console.log('WS авторизация подтверждена:', msg.username);
       break;
     case 'battle_started':
       startBattleFromServer(msg);

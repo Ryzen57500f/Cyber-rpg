@@ -9,15 +9,21 @@ const { WebSocketServer } = require('ws');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { createClient } = require('@supabase/supabase-js');
 
 // ---- Конфигурация ----
 const PORT = process.env.PORT || 3000;
 const WS_PATH = '/ws';
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://vluaywujmmgusirlptoa.supabase.co';
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY; // Только на сервере!
+
+// Supabase клиент с service_role для проверки токенов (никогда не в браузере!)
+const supabaseAdmin = SUPABASE_SERVICE_ROLE_KEY ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { autoRefreshToken: false, persistSession: false } }) : null;
 
 // Загружаем игровые данные из общего модуля
-const { ENEMIES, SKILLS, SERVERS, MAP, MAP_POS, STATE, ITEMS, QUESTS, RESOURCE_ICONS, RESOURCE_TYPES, CRAFTING_RECIPES, TRADERS, ECONOMY_BUY_MOD, TRADE_SELL_BACK, EVENTS } = require('./js/data.js');
+const { ENEMIES, SKILLS, SERVERS: DATA_SERVERS, MAP, MAP_POS, STATE, ITEMS, QUESTS, RESOURCE_ICONS, RESOURCE_TYPES, CRAFTING_RECIPES, TRADERS, ECONOMY_BUY_MOD, TRADE_SELL_BACK, EVENTS } = require('./js/data.js');
 
-const SERVERS = ['Север-1 (Западный сектор)', 'Север-2 (Центральный узел)', 'Север-3 (Восточный блок)', 'Север-4 (Южный периметр)', 'Север-5 (Ядро)'];
+const SERVERS = DATA_SERVERS;
 
 // ---- Состояние сервера ----
 const connections = new Map(); // ws -> { playerId, username, auth: boolean }
@@ -324,29 +330,63 @@ wss.on('connection', (ws) => {
 
   connections.set(ws, { playerId, username, auth: false });
 
-  ws.on('message', (raw) => {
+  ws.on('message', async (raw) => {
     let msg;
     try { msg = JSON.parse(raw); } catch (e) { ws.send(JSON.stringify({ type: 'error', message: 'Неверный формат сообщения' })); return; }
 
     switch (msg.type) {
-      case 'auth':
+      case 'auth': {
         playerId = msg.playerId || 'anon_' + generateId().slice(0, 6);
         username = msg.username || 'Игрок';
-        authOk = !!msg.token; // Простая проверка presence токена
-        connections.set(ws, { playerId, username, auth: authOk });
-        ws.send(JSON.stringify({ type: 'auth_ok', playerId, username }));
-        break;
+        let playerState = null;
+        let authOk = false;
 
-      case 'start_battle':
+        // Верификация access_token через Supabase Auth (только если есть service_role key)
+        if (msg.token && supabaseAdmin) {
+          try {
+            const { data: { user }, error } = await supabaseAdmin.auth.getUser(msg.token);
+            if (!error && user) {
+              // Токен валиден — загружаем авторитетное состояние игрока
+              const { data: playerData } = await supabaseAdmin
+                .from('player_state')
+                .select('state')
+                .eq('player_id', user.id)
+                .single();
+              if (playerData?.state) {
+                playerState = playerData.state;
+                // Обновляем playerId на настоящий из Supabase
+                playerId = user.id;
+                username = user.user_metadata?.full_name || user.email || username;
+              }
+              authOk = true;
+            }
+          } catch (e) {
+            console.warn('Supabase auth verification failed:', e.message);
+          }
+        }
+
+        // Если нет валидного токена — анонимный игрок с дефолтным состоянием
+        if (!authOk) {
+          playerState = { ...STATE, name: username, playerId };
+        }
+
+        connections.set(ws, { playerId, username, auth: authOk, playerState });
+        ws.send(JSON.stringify({ type: 'auth_ok', playerId, username, auth: authOk }));
+        break;
+      }
+
+      case 'start_battle': {
         if (!authOk) { ws.send(JSON.stringify({ type: 'error', message: 'Необходима авторизация' })); return; }
         if (currentBattleId) { ws.send(JSON.stringify({ type: 'error', message: 'Уже в бою' })); return; }
 
-        const playerState = msg.playerState || {};
+        // Используем авторитетное состояние игрока из соединения, игнорируем client-sent playerState
+        const conn = connections.get(ws);
+        const playerState = conn?.playerState || {};
         const battle = serverStartBattle({ playerId, ...playerState }, msg.enemyIndex, msg.enemyState);
         if (!battle) { ws.send(JSON.stringify({ type: 'error', message: 'Враг не найден' })); return; }
 
         currentBattleId = battle.id;
-        // Сохраняем статы игрока в битве для расчёта
+        // Сохраняем статы игрока в битве для расчёта (из авторитетного состояния)
         battle.playerAtk = playerState.atk || 0;
         battle.playerWeaponAtk = playerState.weaponAtk || 0;
         battle.playerAgi = playerState.agi || 0;
@@ -369,6 +409,7 @@ wss.on('connection', (ws) => {
           serverIdx: battle.serverIdx
         }));
         break;
+      }
 
       case 'combat_action':
         if (!currentBattleId) { ws.send(JSON.stringify({ type: 'error', message: 'Нет активного боя' })); return; }
