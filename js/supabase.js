@@ -1,7 +1,7 @@
 /* ===== Supabase клиент (Этап 6: мультиплеер) ===== */
 // Замените placeholder-значения на реальные из Supabase Dashboard → Settings → API
-const SUPABASE_URL = 'https://ВАШ-ПРОЕКТ.supabase.co';
-const SUPABASE_ANON_KEY = 'ВАШ_ANON_KEY';
+const SUPABASE_URL = 'https://vluaywujmmgusirlptoa.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_kZBLfEtrZsxElefXSadZCA_xxZAGMNm';
 
 let supabase = null;
 
