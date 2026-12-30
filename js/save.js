@@ -10,6 +10,7 @@ function loadGame(){
   Object.assign(STATE,JSON.parse(raw));
   log('Игра загружена.');
   renderHub();
+  $('actionBar').style.display='';
 }
 function newGame(){
   Object.assign(STATE,{
@@ -23,6 +24,7 @@ function newGame(){
   $('prolog').classList.remove('active');
   $('hub').classList.add('active');
   renderHub();
+  $('actionBar').style.display='';
 }
 function startGame(){
   const n=$('heroName').value.trim()||'Разрушитель';
@@ -31,6 +33,7 @@ function startGame(){
   $('hub').classList.add('active');
   renderHub();
   beep('ui');
+  $('actionBar').style.display='';
 }
 function toHub(){
   $('location').classList.remove('active');
