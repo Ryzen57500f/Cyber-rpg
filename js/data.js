@@ -92,3 +92,8 @@ const QUESTS=[
   {id:'explore',name:'Исследователь',desc:'Посетите 10 зон карты.',total:10,reward:{gold:80,xp:200}},
   {id:'lvl',name:'Ветеран',desc:'Достигните 5 уровня.',total:5,reward:{gold:50,xp:100}}
 ];
+
+/* Экспорт данных для Node-тестов (в браузере module не определен — код не выполнится) */
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { STATE, SERVERS, ENEMIES, MAP_POS, MAP, SKILLS, ITEMS, QUESTS };
+}

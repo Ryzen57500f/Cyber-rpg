@@ -7,6 +7,28 @@ const mapTooltip=$('mapTooltip');
 let mapHoverZone=null;
 let mapSelectedZone=null;
 
+/* ---- Масштабирование и перетаскивание карты (Этап 1.4, закрывает K5) ---- */
+let mapScale=1;
+let mapOffsetX=0;
+let mapOffsetY=0;
+let isDragging=false;
+let dragStartX=0;
+let dragStartY=0;
+const MIN_SCALE=0.5;
+const MAX_SCALE=3;
+
+function screenToWorld(sx,sy){
+  return {x:(sx-mapOffsetX)/mapScale,y:(sy-mapOffsetY)/mapScale};
+}
+
+function worldToScreen(wx,wy){
+  return {x:wx*mapScale+mapOffsetX,y:wy*mapScale+mapOffsetY};
+}
+
+function clampScale(s){
+  return Math.min(Math.max(s,MIN_SCALE),MAX_SCALE);
+}
+
 function resizeMap(){
   mapCanvas.width=mapCanvas.parentElement.clientWidth;
   mapCanvas.height=mapCanvas.parentElement.clientHeight;
@@ -26,11 +48,13 @@ function drawMap(){
   mapCtx.strokeStyle='#3a2a16';
   mapCtx.lineWidth=2;
   Object.keys(MAP).forEach(id=>{
-    const p1=MAP_POS[id];
-    if(!p1) return;
+    const pos1=MAP_POS[id];
+    if(!pos1) return;
+    const p1=worldToScreen(pos1.x,pos1.y);
     (MAP[id].connections||[]).forEach(to=>{
-      const p2=MAP_POS[to];
-      if(!p2) return;
+      const pos2=MAP_POS[to];
+      if(!pos2) return;
+      const p2=worldToScreen(pos2.x,pos2.y);
       // draw each line once
       if(id>to) return;
       const active=conn.has(to) || (MAP[to]&&MAP[to].connections&&MAP[to].connections.includes(id));
@@ -47,8 +71,9 @@ function drawMap(){
 
   // draw zone nodes
   Object.keys(MAP).forEach(id=>{
-    const p=MAP_POS[id];
-    if(!p) return;
+    const pos=MAP_POS[id];
+    if(!pos) return;
+    const p=worldToScreen(pos.x,pos.y);
     const m=MAP[id];
     const isCur=(id===cur);
     const isConn=conn.has(id);
@@ -92,8 +117,9 @@ function drawMap(){
   });
 
   // player position dot at current location
-  const cp=MAP_POS[cur];
-  if(cp){
+  const rawCp=MAP_POS[cur];
+  if(rawCp){
+    const cp=worldToScreen(rawCp.x,rawCp.y);
     mapCtx.fillStyle='#0aff88';
     mapCtx.beginPath();
     mapCtx.arc(cp.x,cp.y-20,6,0,Math.PI*2);
@@ -106,7 +132,8 @@ function drawMap(){
   // tooltip
   if(mapHoverZone){
     const m=MAP[mapHoverZone];
-    const p=MAP_POS[mapHoverZone];
+    const hpos=MAP_POS[mapHoverZone];
+    const p=worldToScreen(hpos.x,hpos.y);
     const destroyed = (m.serverIdx!==undefined && STATE.servers[m.serverIdx]===true);
     mapTooltip.style.left=(p.x+18)+'px';
     mapTooltip.style.top=(p.y-10)+'px';
@@ -132,14 +159,21 @@ function renderMap(){
 }
 
 /* ---- Map interaction ---- */
+mapCanvas.addEventListener('mousedown',(e)=>{
+  if(e.button!==0) return;
+  isDragging=true;
+  dragStartX=e.clientX;
+  dragStartY=e.clientY;
+});
+
 mapCanvas.addEventListener('mousemove',(e)=>{
+  if(isDragging) return;
   const rect=mapCanvas.getBoundingClientRect();
-  const x=e.clientX-rect.left;
-  const y=e.clientY-rect.top;
+  const world=screenToWorld(e.clientX-rect.left,e.clientY-rect.top);
   let hover=null;
   Object.keys(MAP_POS).forEach(id=>{
-    const p=MAP_POS[id];
-    const dx=x-p.x,dy=y-p.y;
+    const pos=MAP_POS[id];
+    const dx=world.x-pos.x,dy=world.y-pos.y;
     if(dx*dx+dy*dy<400) hover=id;
   });
   mapHoverZone=hover;
@@ -149,13 +183,13 @@ mapCanvas.addEventListener('mousemove',(e)=>{
 mapCanvas.addEventListener('mouseleave',()=>{mapHoverZone=null;drawMap();});
 
 mapCanvas.addEventListener('click',(e)=>{
+  if(isDragging) return;
   const rect=mapCanvas.getBoundingClientRect();
-  const x=e.clientX-rect.left;
-  const y=e.clientY-rect.top;
+  const world=screenToWorld(e.clientX-rect.left,e.clientY-rect.top);
   let target=null;
   Object.keys(MAP_POS).forEach(id=>{
-    const p=MAP_POS[id];
-    const dx=x-p.x,dy=y-p.y;
+    const pos=MAP_POS[id];
+    const dx=world.x-pos.x,dy=world.y-pos.y;
     if(dx*dx+dy*dy<400) target=id;
   });
   if(!target) return;
@@ -168,6 +202,33 @@ mapCanvas.addEventListener('click',(e)=>{
     log('Зона '+MAP[target].name+' недоступна для перехода.');
   }
 });
+
+mapCanvas.addEventListener('wheel',(e)=>{
+  e.preventDefault();
+  const rect=mapCanvas.getBoundingClientRect();
+  const mx=e.clientX-rect.left;
+  const my=e.clientY-rect.top;
+  const worldBefore=screenToWorld(mx,my);
+  const delta=-e.deltaY*0.001;
+  mapScale=clampScale(mapScale+delta);
+  const worldAfter=screenToWorld(mx,my);
+  mapOffsetX+=(worldAfter.x-worldBefore.x)*mapScale;
+  mapOffsetY+=(worldAfter.y-worldBefore.y)*mapScale;
+  drawMap();
+});
+
+window.addEventListener('mousemove',(e)=>{
+  if(!isDragging) return;
+  const dx=e.clientX-dragStartX;
+  const dy=e.clientY-dragStartY;
+  dragStartX=e.clientX;
+  dragStartY=e.clientY;
+  mapOffsetX+=dx;
+  mapOffsetY+=dy;
+  drawMap();
+});
+
+window.addEventListener('mouseup',()=>{isDragging=false;});
 
 function goToLocation(id){
   STATE.currentLocation=id;
