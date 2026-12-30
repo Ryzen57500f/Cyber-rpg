@@ -23,7 +23,8 @@ function newGame(){
     implant2:'—',implant2Bonus:0,implant2Type:'passive',
     implant3:'—',implant3Bonus:0,implant3Type:'passive',
     servers:[false,false,false,false,false],day:1,log:[],enemy:null,defend:false,
-    skillCooldowns:{},evadeNext:false,kills:0,visitedLocations:{slums:true},questsCompleted:[]
+    skillCooldowns:{},evadeNext:false,kills:0,visitedLocations:{slums:true},questsCompleted:[],
+    resources:{}, resourcesGathered:0, dungeonVisits:0, droneKills:0
   });
   localStorage.removeItem('cyberrpg_save');
   $('prolog').classList.remove('active');

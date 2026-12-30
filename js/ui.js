@@ -432,6 +432,9 @@ function questProgress(q){
   if(q.id==='kills') return STATE.kills||0;
   if(q.id==='explore') return Object.keys(STATE.visitedLocations||{}).length;
   if(q.id==='lvl') return STATE.lvl;
+  if(q.id==='gather') return STATE.resourcesGathered||0;
+  if(q.id==='drones') return STATE.droneKills||0;
+  if(q.id==='dungeon') return STATE.dungeonVisits||0;
   return 0;
 }
 

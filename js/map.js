@@ -268,6 +268,7 @@ function goToLocation(id, skipEvent=false){
   STATE.currentLocation=id;
   if(!skipEvent) triggerEvent();
   STATE.visitedLocations[id]=true;
+  if(id==='bunker'||id==='corporate_spire') STATE.dungeonVisits=(STATE.dungeonVisits||0)+1;
   $('map').classList.remove('active');
   $('location').classList.add('active');
   const m=MAP[id];
@@ -340,6 +341,7 @@ function gatherResources(locationId){
     STATE.resources[r]=(STATE.resources[r]||0)+1;
     log('Собрано: '+resourceIcon(r)+' '+r,'loot');
   });
+  STATE.resourcesGathered=(STATE.resourcesGathered||0)+collected.length;
   addXp(collected.length*5);
   renderHub();
   goToLocation(locationId, true);

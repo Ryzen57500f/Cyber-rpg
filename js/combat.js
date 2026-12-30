@@ -122,6 +122,7 @@ function endBattle(win){
   $('hub').classList.add('active');
   if(win){
     STATE.kills=(STATE.kills||0)+1;
+    if(e.tier<=2) STATE.droneKills=(STATE.droneKills||0)+1;
     addXp(e.xp);
     log('Победа над '+e.name+'.');
     STATE.gold+=15; log('+15 капсул.','loot');

@@ -21,7 +21,7 @@ const STATE={
   str:5, agi:5, int:5, vit:5, statPoints:0, skillPoints:0, skills:[],
   gold:50, skillCooldowns:{}, evadeNext:false,
   kills:0, visitedLocations:{slums:true}, questsCompleted:[],
-  resources:{}
+  resources:{}, resourcesGathered:0, dungeonVisits:0, droneKills:0
 };
 
 /* Типы ресурсов — описание и редкость для системы сбора (Этап 2) */
@@ -155,7 +155,11 @@ const QUESTS=[
   {id:'servers',name:'Разрушитель серверов',desc:'Уничтожь все центральные серверы машин.',total:5,reward:{gold:100,xp:300}},
   {id:'kills',name:'Очистка районов',desc:'Победите 20 врагов.',total:20,reward:{gold:60,xp:150}},
   {id:'explore',name:'Исследователь',desc:'Посетите 10 зон карты.',total:10,reward:{gold:80,xp:200}},
-  {id:'lvl',name:'Ветеран',desc:'Достигните 5 уровня.',total:5,reward:{gold:50,xp:100}}
+  {id:'lvl',name:'Ветеран',desc:'Достигните 5 уровня.',total:5,reward:{gold:50,xp:100}},
+  /* Новые квесты (Этап 5) */
+  {id:'gather',name:'Собиратель ресурсов',desc:'Соберите 10 ресурсов в регионах.',total:10,reward:{gold:70,xp:180}},
+  {id:'drones',name:'Охотник за дроидами',desc:'Победите 15 дроидов (уровень 1-2).',total:15,reward:{gold:90,xp:220}},
+  {id:'dungeon',name:'Исследователь подземелий',desc:'Посетите подземелье (бункер или корпоративный шпиль).',total:1,reward:{gold:120,xp:300}}
 ];
 
 /* Иконки ресурсов — отдельная конфигурация для быстрой замены (например другой нейросетью) */
