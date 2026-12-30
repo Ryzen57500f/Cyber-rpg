@@ -289,8 +289,14 @@ function goToLocation(id, skipEvent=false){
   const box=$('locEnemies'); box.innerHTML='';
   const b=document.createElement('div');
   b.className='loc-row';
-  const e=ENEMIES[m.enemy||Math.floor(Math.random()*ENEMIES.length)];
-  b.innerHTML='<span class="name">'+e.icon+' '+e.name+'</span><span class="todo" style="cursor:pointer">бой</span>';
+  let e=ENEMIES[m.enemy||Math.floor(Math.random()*ENEMIES.length)];
+  // Редкий босс подземелья (Этап 5) — шанс 20% при входе в подземелье
+  if((id==='bunker'||id==='corporate_spire') && Math.random()<0.20){
+    e={...e, name:'Редкий '+e.name, hp:Math.floor(e.hp*1.5), atk:Math.floor(e.atk*1.3), xp:Math.floor(e.xp*1.5), loot:[e.loot[0], Math.floor(e.loot[1]*1.5)], dropChance:Math.min(1,(e.dropChance||0)+0.3)};
+    b.innerHTML='<span class="name">👑 '+e.icon+' '+e.name+' (РЕДКИЙ БОСС)</span><span class="todo" style="cursor:pointer">бой</span>';
+  }else{
+    b.innerHTML='<span class="name">'+e.icon+' '+e.name+'</span><span class="todo" style="cursor:pointer">бой</span>';
+  }
   b.addEventListener('click',()=>startBattle(e,m.serverIdx));
   box.appendChild(b);
 
