@@ -3,20 +3,20 @@
 const SUPABASE_URL = 'https://vluaywujmmgusirlptoa.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_kZBLfEtrZsxElefXSadZCA_xxZAGMNm';
 
-let supabase = null;
+let sbClient = null;
 
 function initSupabase(){
   if(!window.supabase){
     console.warn('Supabase клиент не загружен. Проверьте script-тег в index.html.');
     return null;
   }
-  if(!supabase){
-    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  if(!sbClient){
+    sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   }
-  return supabase;
+  return sbClient;
 }
 
 function getSupabase(){
-  if(!supabase) supabase = initSupabase();
-  return supabase;
+  if(!sbClient) sbClient = initSupabase();
+  return sbClient;
 }

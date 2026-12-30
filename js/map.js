@@ -504,6 +504,7 @@ function drawMiniMap(){
   Object.keys(MAP).forEach(id=>{
     const p=tr(id);
     const m=MAP[id];
+    const isCity=!!m.city;
     const isCur=(id===cur);
     const isConn=conn.has(id);
     const destroyed=(m.serverIdx!==undefined && STATE.servers[m.serverIdx]===true);

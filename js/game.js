@@ -17,7 +17,6 @@ function beep(type){
 }
 
 /* ---- DOM helpers ---- */
-function $(id){return document.getElementById(id);}
 
 function log(msg,cls=''){
   STATE.log.unshift('<div class="entry '+cls+'">'+msg+'</div>');

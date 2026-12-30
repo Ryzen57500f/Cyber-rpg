@@ -1,4 +1,5 @@
 /* ===== Cyber-RPG: game data (was part of js/game.js monolith) ===== */
+function $(id){return document.getElementById(id);}
 
 const STATE={
   name:'Разрушитель', hp:100, maxHp:100, atk:10, def:0, lvl:1, xp:0, needXp:30,
