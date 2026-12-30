@@ -1,0 +1,314 @@
+/* ===== Cyber-RPG: map system (from js/game.js monolith) ===== */
+
+const mapCanvas=$('mapCanvas');
+const mapCtx=mapCanvas.getContext('2d');
+const mapTooltip=$('mapTooltip');
+
+let mapHoverZone=null;
+let mapSelectedZone=null;
+
+function resizeMap(){
+  mapCanvas.width=mapCanvas.parentElement.clientWidth;
+  mapCanvas.height=mapCanvas.parentElement.clientHeight;
+  drawMap();
+}
+window.addEventListener('resize',resizeMap);
+
+function drawMap(){
+  const w=mapCanvas.width,h=mapCanvas.height;
+  mapCtx.clearRect(0,0,w,h);
+
+  const cur=STATE.currentLocation;
+  const locData=MAP[cur];
+  const conn=new Set(locData?locData.connections:[]);
+
+  // draw connection lines
+  mapCtx.strokeStyle='#3a2a16';
+  mapCtx.lineWidth=2;
+  Object.keys(MAP).forEach(id=>{
+    const p1=MAP_POS[id];
+    if(!p1) return;
+    (MAP[id].connections||[]).forEach(to=>{
+      const p2=MAP_POS[to];
+      if(!p2) return;
+      // draw each line once
+      if(id>to) return;
+      const active=conn.has(to) || (MAP[to]&&MAP[to].connections&&MAP[to].connections.includes(id));
+      mapCtx.beginPath();
+      mapCtx.moveTo(p1.x,p1.y);
+      mapCtx.lineTo(p2.x,p2.y);
+      mapCtx.strokeStyle=active?'#ffd36b':'#3a2a16';
+      mapCtx.lineWidth=active?3:2;
+      mapCtx.globalAlpha=active?0.9:0.35;
+      mapCtx.stroke();
+      mapCtx.globalAlpha=1;
+    });
+  });
+
+  // draw zone nodes
+  Object.keys(MAP).forEach(id=>{
+    const p=MAP_POS[id];
+    if(!p) return;
+    const m=MAP[id];
+    const isCur=(id===cur);
+    const isConn=conn.has(id);
+    const isDestroyed = (m.serverIdx!==undefined && STATE.servers[m.serverIdx]===true) || false;
+
+    // node glow
+    if(isCur){mapCtx.fillStyle='rgba(255,211,107,0.25)';mapCtx.beginPath();mapCtx.arc(p.x,p.y,24,0,Math.PI*2);mapCtx.fill();}
+    else if(isConn){mapCtx.fillStyle='rgba(255,211,107,0.12)';mapCtx.beginPath();mapCtx.arc(p.x,p.y,20,0,Math.PI*2);mapCtx.fill();}
+
+    // node circle
+    mapCtx.beginPath();
+    mapCtx.arc(p.x,p.y,13,0,Math.PI*2);
+    if(isCur){mapCtx.fillStyle=varSafe('--accent');mapCtx.strokeStyle='#fff';mapCtx.lineWidth=3;}
+    else if(isConn){mapCtx.fillStyle='#5a4026';mapCtx.strokeStyle=varSafe('--accent');mapCtx.lineWidth=2;}
+    else{mapCtx.fillStyle='#2a1d10';mapCtx.strokeStyle='#8a7048';mapCtx.lineWidth=1.5;}
+    mapCtx.fill();
+    mapCtx.stroke();
+
+    // destroyed server marker
+    if(isDestroyed){
+      mapCtx.fillStyle=varSafe('--accent2');
+      mapCtx.font='bold 14px sans-serif';
+      mapCtx.textAlign='center';
+      mapCtx.fillText('✖',p.x,p.y+5);
+    }
+
+    // zone icon/emoji
+    mapCtx.font='16px sans-serif';
+    mapCtx.textAlign='center';
+    mapCtx.textBaseline='middle';
+    mapCtx.fillText(zoneEmoji(id),p.x,p.y+1);
+
+    // label under node
+    mapCtx.fillStyle=isCur?'#ffd36b':(isConn?'#fff1c8':'#d6c49a');
+    mapCtx.font='bold 11px sans-serif';
+    mapCtx.fillText(m.name,p.x,p.y+24);
+  });
+
+  // player position dot at current location
+  const cp=MAP_POS[cur];
+  if(cp){
+    mapCtx.fillStyle='#0aff88';
+    mapCtx.beginPath();
+    mapCtx.arc(cp.x,cp.y-20,6,0,Math.PI*2);
+    mapCtx.fill();
+    mapCtx.strokeStyle='#000';mapCtx.lineWidth=1.5;mapCtx.stroke();
+    mapCtx.fillStyle='#fff';mapCtx.font='10px sans-serif';mapCtx.textAlign='center';
+    mapCtx.fillText('ТЫ',cp.x,cp.y-20);
+  }
+
+  // tooltip
+  if(mapHoverZone){
+    const m=MAP[mapHoverZone];
+    const p=MAP_POS[mapHoverZone];
+    const destroyed = (m.serverIdx!==undefined && STATE.servers[m.serverIdx]===true);
+    mapTooltip.style.left=(p.x+18)+'px';
+    mapTooltip.style.top=(p.y-10)+'px';
+    mapTooltip.style.display='block';
+    mapTooltip.innerHTML='<span class="name">'+m.name+'</span>'+(destroyed?'<span style="color:var(--accent2)"> — сервер уничтожен</span>':'')+'<span style="font-size:0.75rem;color:var(--muted);display:block;margin-top:2px">'+m.desc+'</span>';
+  }else{
+    mapTooltip.style.display='none';
+  }
+}
+
+function varSafe(name){
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()||'#ffd36b';
+}
+
+function zoneEmoji(id){
+  const em={slums:'🏚️',scrap_yard:'🗑️',factory:'🏭',downtown:'🏙️',power_plant:'⚡',server_alpha:'🖥️',server_beta:'🖥️',server_gamma:'🖥️',old_city:'🏚️',server_delta:'🖥️',core_access:'🚪',server_omega:'🔥'};
+  return em[id]||'📍';
+}
+
+function renderMap(){
+  resizeMap();
+  drawMap();
+}
+
+/* ---- Map interaction ---- */
+mapCanvas.addEventListener('mousemove',(e)=>{
+  const rect=mapCanvas.getBoundingClientRect();
+  const x=e.clientX-rect.left;
+  const y=e.clientY-rect.top;
+  let hover=null;
+  Object.keys(MAP_POS).forEach(id=>{
+    const p=MAP_POS[id];
+    const dx=x-p.x,dy=y-p.y;
+    if(dx*dx+dy*dy<400) hover=id;
+  });
+  mapHoverZone=hover;
+  drawMap();
+});
+
+mapCanvas.addEventListener('mouseleave',()=>{mapHoverZone=null;drawMap();});
+
+mapCanvas.addEventListener('click',(e)=>{
+  const rect=mapCanvas.getBoundingClientRect();
+  const x=e.clientX-rect.left;
+  const y=e.clientY-rect.top;
+  let target=null;
+  Object.keys(MAP_POS).forEach(id=>{
+    const p=MAP_POS[id];
+    const dx=x-p.x,dy=y-p.y;
+    if(dx*dx+dy*dy<400) target=id;
+  });
+  if(!target) return;
+  const cur=STATE.currentLocation;
+  const conn=MAP[cur]?MAP[cur].connections:[];
+  if(target===cur){return;}
+  if(conn.includes(target)){
+    goToLocation(target);
+  }else{
+    log('Зона '+MAP[target].name+' недоступна для перехода.');
+  }
+});
+
+function goToLocation(id){
+  STATE.currentLocation=id;
+  STATE.visitedLocations[id]=true;
+  $('map').classList.remove('active');
+  $('location').classList.add('active');
+  const m=MAP[id];
+  $('locTitle').textContent=m.name;
+  $('locDesc').textContent=m.desc;
+  const info=$('locInfo');
+  info.innerHTML='<span class="loc-info-row">Регион: '+m.visualStyle+'. Опасность: уровень '+m.tier+'. Экономика: '+m.economicValue+'. '+(m.city?'Поселение сопротивления. ':'')+'Ресурсы: '+(m.resources&&m.resources.length?m.resources.join(', '):'—')+'. '+(m.pointsOfInterest&&m.pointsOfInterest.length?'Точки интереса: '+m.pointsOfInterest.join(', ')+'.':'')+'</span>';
+  const box=$('locEnemies'); box.innerHTML='';
+  const b=document.createElement('div');
+  b.className='loc-row';
+  const e=ENEMIES[m.enemy||Math.floor(Math.random()*ENEMIES.length)];
+  b.innerHTML='<span class="name">'+e.icon+' '+e.name+'</span><span class="todo" style="cursor:pointer">бой</span>';
+  b.addEventListener('click',()=>startBattle(e,m.serverIdx));
+  box.appendChild(b);
+}
+
+/* ===== Albion UI: sidebar, mini-map, action bar ===== */
+
+const miniMap=$('miniMapCanvas');
+const miniMapCtx=miniMap.getContext('2d');
+miniMap.width=miniMap.parentElement.clientWidth||240;
+miniMap.height=miniMap.parentElement.clientHeight||150;
+window.addEventListener('resize',()=>{
+  miniMap.width=miniMap.parentElement.clientWidth||240;
+  miniMap.height=miniMap.parentElement.clientHeight||150;
+  drawMiniMap();
+});
+
+function renderSidebar(){
+  $('sidebarAtk').textContent=STATE.atk+STATE.weaponAtk;
+  $('sidebarDef').textContent=STATE.def+STATE.armorDef;
+  $('sidebarLvl').textContent=STATE.lvl;
+  $('sidebarXp').textContent=STATE.xp;
+  $('sidebarNeedXp').textContent=STATE.needXp;
+  $('sidebarHpFill').style.width=(STATE.hp/STATE.maxHp*100)+'%';
+  $('sidebarWeapon').textContent=STATE.weapon+(STATE.weaponAtk?' (+'+STATE.weaponAtk+' урона)':'');
+  $('sidebarArmor').textContent=STATE.armor+(STATE.armorDef?' (+'+STATE.armorDef+' броня)':'');
+  $('sidebarItem').textContent=STATE.item+(STATE.itemBonus?' (+'+STATE.itemBonus+')':'');
+  const s=$('sidebarServers'); s.innerHTML='';
+  SERVERS.forEach((n,i)=>{
+    const d=document.createElement('div');
+    d.className='server-row';
+    const status = STATE.servers[i] ? 'УНИЧТОЖЕН' : 'АКТИВЕН';
+    const cls = STATE.servers[i] ? 'done' : 'todo';
+    d.innerHTML='<span class="name">'+n+'</span><span class="'+cls+'">'+status+'</span>';
+    s.appendChild(d);
+  });
+}
+
+function renderMiniMap(){ drawMiniMap(); }
+
+function drawMiniMap(){
+  const w=miniMap.width,h=miniMap.height;
+  miniMapCtx.clearRect(0,0,w,h);
+
+  // bounds of all zones
+  const xs=Object.values(MAP_POS).map(p=>p.x);
+  const ys=Object.values(MAP_POS).map(p=>p.y);
+  const minX=Math.min(...xs),maxX=Math.max(...xs);
+  const minY=Math.min(...ys),maxY=Math.max(...ys);
+  const pad=14;
+  const sx=(w-pad*2)/(maxX-minX);
+  const sy=(h-pad*2)/(maxY-minY);
+  const scale=Math.min(sx,sy);
+  const ox=(w-(maxX-minX)*scale)/2;
+  const oy=(h-(maxY-minY)*scale)/2;
+  const tr=(id)=>{const p=MAP_POS[id];return {x:ox+(p.x-minX)*scale,y:oy+(p.y-minY)*scale};};
+
+  const cur=STATE.currentLocation;
+  const locData=MAP[cur];
+  const conn=new Set(locData?locData.connections:[]);
+
+  // lines
+  miniMapCtx.lineWidth=1.5;
+  Object.keys(MAP).forEach(id=>{
+    (MAP[id].connections||[]).forEach(to=>{
+      if(id>to) return;
+      const active=conn.has(to) || (MAP[to]&&MAP[to].connections&&MAP[to].connections.includes(id));
+      const a=tr(id),b=tr(to);
+      miniMapCtx.beginPath();
+      miniMapCtx.moveTo(a.x,a.y);
+      miniMapCtx.lineTo(b.x,b.y);
+      miniMapCtx.strokeStyle=active?'#ffd36b':'#3a2a16';
+      miniMapCtx.globalAlpha=active?0.8:0.25;
+      miniMapCtx.stroke();
+      miniMapCtx.globalAlpha=1;
+    });
+  });
+
+  // nodes
+  Object.keys(MAP).forEach(id=>{
+    const p=tr(id);
+    const m=MAP[id];
+    const isCur=(id===cur);
+    const isConn=conn.has(id);
+    const destroyed=(m.serverIdx!==undefined && STATE.servers[m.serverIdx]===true);
+
+    if(isCur){miniMapCtx.fillStyle='rgba(255,211,107,0.2)';miniMapCtx.beginPath();miniMapCtx.arc(p.x,p.y,9,0,Math.PI*2);miniMapCtx.fill();}
+    else if(isConn){miniMapCtx.fillStyle='rgba(255,211,107,0.1)';miniMapCtx.beginPath();miniMapCtx.arc(p.x,p.y,7,0,Math.PI*2);miniMapCtx.fill();}
+
+    miniMapCtx.beginPath();
+    miniMapCtx.arc(p.x,p.y,4.5,0,Math.PI*2);
+    if(isCur){miniMapCtx.fillStyle='#ffd36b';miniMapCtx.strokeStyle='#fff';miniMapCtx.lineWidth=2;}
+    else if(isConn){miniMapCtx.fillStyle='#5a4026';miniMapCtx.strokeStyle='#ffd36b';miniMapCtx.lineWidth=1.5;}
+    else{miniMapCtx.fillStyle='#2a1d10';miniMapCtx.strokeStyle='#8a7048';miniMapCtx.lineWidth=1;}
+    miniMapCtx.fill();
+    miniMapCtx.stroke();
+
+    if(destroyed){
+      miniMapCtx.fillStyle=varSafe('--accent2');
+      miniMapCtx.font='bold 10px sans-serif';
+      miniMapCtx.textAlign='center';
+      miniMapCtx.fillText('✖',p.x,p.y+3);
+    }
+  });
+
+  // player dot
+  const cp=tr(cur);
+  miniMapCtx.fillStyle='#0aff88';
+  miniMapCtx.beginPath();
+  miniMapCtx.arc(cp.x,cp.y-10,4,0,Math.PI*2);
+  miniMapCtx.fill();
+
+  $('minimapHint').textContent=cur?'Ты в '+MAP[cur].name+': '+MAP[cur].desc:'';
+}
+
+function renderActionBar(){
+  const cont=$('skillSlots'); cont.innerHTML='';
+  SKILLS.forEach((skl,idx)=>{
+    const lvl=STATE.skills[skl.name]||0;
+    const cd=STATE.skillCooldowns[skl.name]||0;
+    const btn=document.createElement('button');
+    btn.className='skill-slot'+(lvl>0 && cd<=0?' active':(cd>0?' cooldown':''));
+    btn.id='skillSlot'+(idx+1);
+    btn.title=skl.name+' (ур. '+lvl+') — '+skl.desc;
+    btn.innerHTML='<span class="skill-icon">'+(idx===0?'🛡️':idx===1?'⚔️':idx===2?'🦵':idx===3?'🧠':'✨')+'</span>'+(lvl>0?'<span class="skill-lvl">+'+lvl+'</span>':'')+(cd>0?'<span class="skill-cd">'+cd+'</span>':'');
+    btn.addEventListener('click',()=>{
+      if(lvl<=0){log('Навык ещё не изучен.');return;}
+      if(cd>0){log(skl.name+' на перезарядке ('+cd+' хода).');return;}
+      useSkill(skl.name);
+    });
+    cont.appendChild(btn);
+  });
+}

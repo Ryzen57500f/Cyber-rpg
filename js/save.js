@@ -1,0 +1,39 @@
+/* ===== Cyber-RPG: save/load system (from js/game.js monolith) ===== */
+
+function saveGame(){
+  localStorage.setItem('cyberrpg_save',JSON.stringify(STATE));
+  log('Игра сохранена.');
+}
+function loadGame(){
+  const raw=localStorage.getItem('cyberrpg_save');
+  if(!raw){log('Сохранение не найдено.');return;}
+  Object.assign(STATE,JSON.parse(raw));
+  log('Игра загружена.');
+  renderHub();
+}
+function newGame(){
+  Object.assign(STATE,{
+    name:$('#heroName')?$('#heroName').value||'Разрушитель':'Разрушитель',
+    hp:100,maxHp:100,atk:10,def:0,lvl:1,xp:0,needXp:30,
+    weapon:'Кулаки',weaponAtk:0,armor:'Лохмотья',armorDef:0,item:'—',itemBonus:0,
+    servers:[false,false,false,false,false],day:1,log:[],enemy:null,defend:false,
+    skillCooldowns:{},evadeNext:false,kills:0,visitedLocations:{slums:true},questsCompleted:[]
+  });
+  localStorage.removeItem('cyberrpg_save');
+  $('prolog').classList.remove('active');
+  $('hub').classList.add('active');
+  renderHub();
+}
+function startGame(){
+  const n=$('heroName').value.trim()||'Разрушитель';
+  STATE.name=n;
+  $('prolog').classList.remove('active');
+  $('hub').classList.add('active');
+  renderHub();
+  beep('ui');
+}
+function toHub(){
+  $('location').classList.remove('active');
+  $('hub').classList.add('active');
+  renderHub();
+}

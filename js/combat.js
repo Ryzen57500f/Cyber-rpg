@@ -1,0 +1,173 @@
+/* ===== Cyber-RPG: combat system (from js/game.js monolith) ===== */
+
+function startBattle(enemy,serverIdx){
+  STATE.enemy={...enemy, hp:enemy.hp, maxHp:enemy.hp, _srv:serverIdx};
+  STATE.defend=false;STATE.evadeNext=false;
+  $('location').classList.remove('active');
+  $('battle').classList.add('active');
+  renderBattle();
+  battleLog('Встречен: '+enemy.name+'.');
+}
+
+function renderBattle(){
+  const e=STATE.enemy;
+  $('battleEnemyName').textContent=(e.icon||'👾')+' '+e.name;
+  $('battleEnemyHpVal').textContent=e.hp;
+  $('battleEnemyMaxHp').textContent=e.maxHp;
+  $('battleEnemyHpFill').className='hpfill enemy';
+  $('battleEnemyHpFill').style.width=(e.hp/e.maxHp*100)+'%';
+  $('battlePlayerHpVal').textContent=STATE.hp;
+  $('battlePlayerMaxHp').textContent=STATE.maxHp;
+  $('battlePlayerHpFill').className='hpfill player';
+  $('battlePlayerHpFill').style.width=(STATE.hp/STATE.maxHp*100)+'%';
+  $('battleTurn').textContent='Ваш ход';
+  // уменьшаем перезарядку скилов в начале хода игрока
+  Object.keys(STATE.skillCooldowns).forEach(k=>{
+    if(STATE.skillCooldowns[k]>0) STATE.skillCooldowns[k]--;
+  });
+  renderBattleSkills();
+}
+
+function renderBattleSkills(){
+  const cont=$('battleSkills'); if(!cont) return;
+  cont.innerHTML='';
+  SKILLS.forEach((skl,idx)=>{
+    const lvl=STATE.skills[skl.name]||0;
+    const cd=STATE.skillCooldowns[skl.name]||0;
+    const ready=lvl>0 && cd<=0;
+    const btn=document.createElement('button');
+    btn.className='btn '+(!ready?'disabled':'')+(idx===1?' danger':'');
+    btn.disabled=!ready;
+    btn.title=skl.name+' (ур. '+lvl+') — '+skl.desc;
+    let label=skl.name;
+    if(cd>0) label+=' ('+cd+')';
+    btn.textContent=label;
+    btn.addEventListener('click',()=>useSkill(skl.name));
+    cont.appendChild(btn);
+  });
+}
+
+function playerAct(action){
+  const e=STATE.enemy;
+  let dmg=0,text='';
+  if(action==='attack'){
+    dmg=Math.max(1,STATE.atk+STATE.weaponAtk-Math.floor(e.def/2));
+    const critChance=Math.min(50,STATE.agi*2);
+    if(Math.random()*100<critChance){dmg=Math.floor(dmg*1.5);text+=' КРИТ! ';}
+    e.hp-=dmg;
+    text='Вы наносите '+dmg+' урона '+e.name+'.';
+    battleLog(text);beep('hit');
+  }else if(action==='defend'){
+    STATE.defend=true;
+    text='Вы в stance блокирования.';
+    battleLog(text);beep('ui');
+  }else if(action==='rage'){
+    dmg=Math.max(1,(STATE.atk+STATE.weaponAtk)*2-Math.floor(e.def/2));
+    e.hp-=dmg;
+    STATE.hp=Math.max(1,STATE.hp-10);
+    text='Приступ ненависти! '+dmg+' урона. Вы теряете 10 HP.';
+    battleLog(text,'dmg');beep('hit');
+  }
+  renderBattle();
+  $('hpFill').style.width=(STATE.hp/STATE.maxHp*100)+'%';
+  if(e.hp<=0){endBattle(true);return;}
+  setTimeout(enemyTurn,800);
+}
+
+function enemyTurn(){
+  const e=STATE.enemy;
+  let dmg=Math.max(1,e.atk-Math.floor((STATE.def+STATE.armorDef)/2));
+  if(STATE.evadeNext){STATE.evadeNext=false;battleLog('Вы увернулись от атаки!');renderBattle();$('battleTurn').textContent='Ваш ход';return;}
+  const dodgeChance=Math.min(40,STATE.agi*1.5);
+  if(Math.random()*100<dodgeChance){battleLog('Вы увернулись от атаки врага!');renderBattle();$('battleTurn').textContent='Ваш ход';return;}
+  if(STATE.defend){dmg=Math.floor(dmg/2);STATE.defend=false;battleLog('Блок поглотил часть урона.');}
+  STATE.hp-=dmg;
+  battleLog(e.name+' наносит '+dmg+' урона.','dmg');beep('dmg');
+  $('hpFill').style.width=(STATE.hp/STATE.maxHp*100)+'%';
+  renderBattle();
+  $('battleTurn').textContent='Ход врага…';
+  if(STATE.hp<=0){endBattle(false);}
+}
+
+function flee(){
+  if(Math.random()<0.5){battleLog('Сбежали.');endBattle(false);}
+  else{battleLog('Не удалось сбежать!');enemyTurn();}
+}
+
+function endBattle(win){
+  const e=STATE.enemy;
+  $('battle').classList.remove('active');
+  $('hub').classList.add('active');
+  if(win){
+    STATE.kills=(STATE.kills||0)+1;
+    addXp(e.xp);
+    log('Победа над '+e.name+'.');
+    STATE.gold+=15; log('+15 капсул.','loot');
+    if(Math.random()<e.dropChance) giveLoot(e.loot[0],e.loot[1],0,0);
+    if(e._srv!==null && e._srv!==undefined){
+      STATE.servers[e._srv]=true;
+      log('Сервер '+SERVERS[e._srv]+' уничтожен!');
+    }else{
+      const remain=STATE.servers.map((v,i)=>v?null:i).filter(v=>v!==null);
+      if(remain.length && Math.random()<0.4){
+        const target=remain[Math.floor(Math.random()*remain.length)];
+        STATE.servers[target]=true;
+        log('Сервер '+SERVERS[target]+' уничтожен!');
+      }
+    }
+    if(STATE.servers.every(Boolean)){endGame(true);}
+  }else{
+    STATE.hp=Math.floor(STATE.maxHp*0.3);
+    log('Поражение... Вы сбежали, тяжело ранен.');
+  }
+  renderHub();
+}
+
+function endGame(win){
+  $('hub').classList.remove('active');
+  $('end').classList.add('active');
+  $('endServers').textContent=STATE.servers.filter(Boolean).length;
+  $('endLvl').textContent=STATE.lvl;
+  $('endText').textContent=win?
+    'Все центральные серверы уничтожены. Машины потеряли контроль. Люди снова могут дышать. Мир еще не исправлен, но начало положено.':
+    'Ты пал в бою. Машины продолжают править.';
+}
+
+function useSkill(name){
+  const skl=SKILLS.find(s=>s.name===name);
+  if(!skl) return;
+  const lvl=STATE.skills[name]||0;
+  if(lvl<=0){log('Навык не изучен.');return;}
+  const cd=STATE.skillCooldowns[name]||0;
+  if(cd>0){log(name+' на перезарядке.');return;}
+  const e=STATE.enemy;
+  let dmg=0,text='';
+  if(name==='Крепость'){
+    dmg=20+lvl*10;
+    STATE.hp=Math.min(STATE.maxHp,STATE.hp+dmg);
+    text='Крепость: восстановлено '+dmg+' HP.';
+    battleLog(text,'heal');beep('heal');
+    STATE.skillCooldowns[name]=2;
+  }else if(name==='Силовой удар'){
+    dmg=Math.max(1,(STATE.atk+STATE.weaponAtk)*1.5-Math.floor(e.def/2));
+    e.hp-=dmg;
+    text='Силовой удар! '+Math.floor(dmg)+' урона '+e.name+'.';
+    battleLog(text,'dmg');beep('hit');
+    STATE.skillCooldowns[name]=2;
+  }else if(name==='Ловкость'){
+    STATE.evadeNext=true;
+    text='Ловкость: следующий удар будет увернут.';
+    battleLog(text);beep('ui');
+    STATE.skillCooldowns[name]=3;
+  }else if(name==='Кибер-интуиция'){
+    dmg=Math.max(1,10+lvl*5);
+    e.hp-=dmg;
+    text='Кибер-интуиция: '+Math.floor(dmg)+' урона по ядру '+e.name+'.';
+    battleLog(text,'dmg');beep('hit');
+    STATE.skillCooldowns[name]=2;
+  }
+  $('hpFill').style.width=(STATE.hp/STATE.maxHp*100)+'%';
+  renderBattle();
+  if(e.hp<=0){endBattle(true);return;}
+  setTimeout(enemyTurn,800);
+}
