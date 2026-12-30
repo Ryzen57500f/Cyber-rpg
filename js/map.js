@@ -58,11 +58,15 @@ function drawMap(){
     if(isCur){mapCtx.fillStyle='rgba(255,211,107,0.25)';mapCtx.beginPath();mapCtx.arc(p.x,p.y,24,0,Math.PI*2);mapCtx.fill();}
     else if(isConn){mapCtx.fillStyle='rgba(255,211,107,0.12)';mapCtx.beginPath();mapCtx.arc(p.x,p.y,20,0,Math.PI*2);mapCtx.fill();}
 
-    // node circle
+    // node circle (города выделяютсяlarger и другим цветом)
+    const isCity = m.city && (typeof m.city === 'object' || m.city === true);
+    const nodeRadius = isCity ? 16 : 13;
     mapCtx.beginPath();
-    mapCtx.arc(p.x,p.y,13,0,Math.PI*2);
+    mapCtx.arc(p.x,p.y,nodeRadius,0,Math.PI*2);
     if(isCur){mapCtx.fillStyle=varSafe('--accent');mapCtx.strokeStyle='#fff';mapCtx.lineWidth=3;}
+    else if(isConn && isCity){mapCtx.fillStyle='#6a4a2e';mapCtx.strokeStyle='#ffd36b';mapCtx.lineWidth=2.5;}
     else if(isConn){mapCtx.fillStyle='#5a4026';mapCtx.strokeStyle=varSafe('--accent');mapCtx.lineWidth=2;}
+    else if(isCity){mapCtx.fillStyle='#3a2a2a';mapCtx.strokeStyle='#d4a373';mapCtx.lineWidth=2;}
     else{mapCtx.fillStyle='#2a1d10';mapCtx.strokeStyle='#8a7048';mapCtx.lineWidth=1.5;}
     mapCtx.fill();
     mapCtx.stroke();
@@ -174,7 +178,15 @@ function goToLocation(id){
   $('locTitle').textContent=m.name;
   $('locDesc').textContent=m.desc;
   const info=$('locInfo');
-  info.innerHTML='<span class="loc-info-row">Регион: '+m.visualStyle+'. Опасность: уровень '+m.tier+'. Экономика: '+m.economicValue+'. '+(m.city?'Поселение сопротивления. ':'')+'Ресурсы: '+(m.resources&&m.resources.length?m.resources.join(', '):'—')+'. '+(m.pointsOfInterest&&m.pointsOfInterest.length?'Точки интереса: '+m.pointsOfInterest.join(', ')+'.':'')+'</span>';
+  let cityHtml='';
+  if(m.city){
+    if(typeof m.city==='object'){
+      cityHtml='<b>Город:</b> '+m.city.name+' ('+m.city.type+'). '+m.city.desc+'. ';
+    }else{
+      cityHtml='Поселение сопротивления. ';
+    }
+  }
+  info.innerHTML='<span class="loc-info-row">Регион: '+m.visualStyle+'. Опасность: уровень '+m.tier+'. Экономика: '+m.economicValue+'. '+cityHtml+'Ресурсы: '+(m.resources&&m.resources.length?m.resources.join(', '):'—')+'. '+(m.pointsOfInterest&&m.pointsOfInterest.length?'Точки интереса: '+m.pointsOfInterest.join(', ')+'.':'')+'</span>';
   const box=$('locEnemies'); box.innerHTML='';
   const b=document.createElement('div');
   b.className='loc-row';
