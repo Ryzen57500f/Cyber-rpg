@@ -1,13 +1,43 @@
 /* ===== Cyber-RPG: save/load system (from js/game.js monolith) ===== */
 
-function saveGame(){
-  localStorage.setItem('cyberrpg_save',JSON.stringify(STATE));
-  log('Игра сохранена.');
+async function saveToSupabase(){
+  const sb = getSupabase();
+  if(!sb){ log('Supabase не инициализирован.'); return false; }
+  const { data: { user }, error: authErr } = await sb.auth.getUser();
+  if(authErr || !user){ log('Войдите в аккаунт для облачного сохранения.'); return false; }
+  const saveData = { player_id: user.id, state: STATE, updated_at: new Date().toISOString() };
+  const { error } = await sb.from('player_state').upsert(saveData);
+  if(error){ log('Ошибка облачного сохранения: '+error.message); return false; }
+  log('Игра сохранена в облаке.','loot');
+  return true;
 }
-function loadGame(){
-  const raw=localStorage.getItem('cyberrpg_save');
-  if(!raw){log('Сохранение не найдено.');return;}
-  Object.assign(STATE,JSON.parse(raw));
+
+async function loadFromSupabase(){
+  const sb = getSupabase();
+  if(!sb){ log('Supabase не инициализирован.'); return false; }
+  const { data: { user }, error: authErr } = await sb.auth.getUser();
+  if(authErr || !user){ return false; }
+  const { data, error } = await sb.from('player_state').select('state').eq('player_id', user.id).single();
+  if(error || !data){ return false; }
+  Object.assign(STATE, data.state);
+  return true;
+}
+
+async function saveGame(){
+  const saved = await saveToSupabase();
+  if(!saved){
+    localStorage.setItem('cyberrpg_save',JSON.stringify(STATE));
+    log('Игра сохранена локально.');
+  }
+}
+
+async function loadGame(){
+  const loaded = await loadFromSupabase();
+  if(!loaded){
+    const raw=localStorage.getItem('cyberrpg_save');
+    if(!raw){log('Сохранение не найдено.');return;}
+    Object.assign(STATE,JSON.parse(raw));
+  }
   log('Игра загружена.');
   renderHub();
   $('actionBar').style.display='flex';
