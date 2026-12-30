@@ -95,10 +95,16 @@ function rest(){
 function renderChar(){
   const s=$('charStats'); if(!s) return;
   s.innerHTML='';
+  const statDescr={
+    str:'Сила — урон оружием, крит-урон',
+    agi:'Ловкость — шанс уворота, шанс крита',
+    int:'Интеллект — опыт, эффект имплантов',
+    vit:'Живучесть — макс.ХП, броня'
+  };
   [['Сила','str'],['Ловкость','agi'],['Интеллект','int'],['Живучесть','vit']].forEach(([name,key])=>{
     const d=document.createElement('div');
     d.className='stat';
-    d.innerHTML='<span class="label">'+name+'</span><b>'+STATE[key]+'</b> <button class="btn secondary" style="font-size:0.7rem;padding:4px 8px;margin-left:10px" onclick="improveStat(\''+key+'\')">+</button>';
+    d.innerHTML='<span class="label">'+name+'</span><b>'+STATE[key]+'</b> <span style="font-size:0.7rem;color:var(--muted);">'+statDescr[key]+'</span> <button class="btn secondary" style="font-size:0.7rem;padding:4px 8px;margin-left:10px" onclick="improveStat(\''+key+'\')">+</button>';
     s.appendChild(d);
   });
   const sk=$('charSkills'); if(!sk) return;
