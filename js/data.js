@@ -98,10 +98,14 @@ const MAP={
 };
 
 const SKILLS=[
-  {name:'Крепость',desc:'+25 макс.ХП за уровень',cost:1,maxLvl:5,type:'vit',effect:25},
-  {name:'Силовой удар',desc:'+4 урона за уровень',cost:1,maxLvl:5,type:'str',effect:4},
-  {name:'Ловкость',desc:'+2 брони за уровень',cost:1,maxLvl:5,type:'agi',effect:2},
-  {name:'Кибер-интуиция',desc:'+20% опыта за уровень',cost:1,maxLvl:5,type:'int',effect:20}
+  {name:'Крепость',desc:'+25 макс.ХП за уровень',cost:1,maxLvl:10,type:'vit',effect:25},
+  {name:'Силовой удар',desc:'+4 урона за уровень',cost:1,maxLvl:10,type:'str',effect:4},
+  {name:'Ловкость',desc:'+2 брони за уровень',cost:1,maxLvl:10,type:'agi',effect:2},
+  {name:'Кибер-интуиция',desc:'+10% опыта за уровень',cost:1,maxLvl:10,type:'int',effect:10},
+  {name:'Мастерство оружия',desc:'+2 урона оружием за уровень',cost:2,maxLvl:5,type:'str',effect:2},
+  {name:'Кибернетика',desc:'+1 эффект импланта за уровень',cost:2,maxLvl:5,type:'int',effect:1},
+  {name:'Выживаемость',desc:'+10 макс.ХП и +1 броня за уровень',cost:2,maxLvl:5,type:'vit',effect:10},
+  {name:'Бойцовая ловкость',desc:'+3 шанс крита и +1 шанс уворота за уровень',cost:2,maxLvl:5,type:'agi',effect:3}
 ];
 
 const ITEMS=[

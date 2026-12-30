@@ -60,9 +60,13 @@ function playerAct(action){
   const hasBionic = STATE.implant1==='Бионический процессор' || STATE.implant2==='Бионический процессор' || STATE.implant3==='Бионический процессор';
   const atkBonus = (hasReaction?2:0) + (hasBionic?1:0);
   const defBonus = (hasBionic?1:0);
+  // Бонусы навыков
+  const weaponMastery=STATE.skills['Мастерство оружия']||0;
+  const combatAgility=STATE.skills['Бойцовая ловкость']||0;
+  const critBonus=combatAgility*3;
   if(action==='attack'){
-    dmg=Math.max(1,STATE.atk+STATE.weaponAtk+atkBonus-Math.floor((e.def+defBonus)/2));
-    const critChance=Math.min(50,(STATE.agi+(hasBionic?1:0))*2);
+    dmg=Math.max(1,STATE.atk+STATE.weaponAtk+atkBonus+weaponMastery*2-Math.floor((e.def+defBonus)/2));
+    const critChance=Math.min(50,(STATE.agi+(hasBionic?1:0))*2+critBonus);
     if(Math.random()*100<critChance){dmg=Math.floor(dmg*1.5);text+=' КРИТ! ';}
     e.hp-=dmg;
     text='Вы наносите '+dmg+' урона '+e.name+'.';
@@ -72,7 +76,7 @@ function playerAct(action){
     text='Вы в stance блокирования.';
     battleLog(text);beep('ui');
   }else if(action==='rage'){
-    dmg=Math.max(1,(STATE.atk+STATE.weaponAtk+atkBonus)*2-Math.floor((e.def+defBonus)/2));
+    dmg=Math.max(1,(STATE.atk+STATE.weaponAtk+atkBonus+weaponMastery*2)*2-Math.floor((e.def+defBonus)/2));
     e.hp-=dmg;
     STATE.hp=Math.max(1,STATE.hp-10);
     text='Приступ ненависти! '+dmg+' урона. Вы теряете 10 HP.';
@@ -92,8 +96,11 @@ function enemyTurn(){
   const hasBionic = STATE.implant1==='Бионический процессор' || STATE.implant2==='Бионический процессор' || STATE.implant3==='Бионический процессор';
   const defBonus = (hasBionic?1:0);
   const dodgeBonus = (hasOptical?5:0);
+  // Бонусы навыков
+  const combatAgility=STATE.skills['Бойцовая ловкость']||0;
+  const agilityDodgeBonus=combatAgility*1;
   if(STATE.evadeNext){STATE.evadeNext=false;battleLog('Вы увернулись от атаки!');renderBattle();$('battleTurn').textContent='Ваш ход';return;}
-  const dodgeChance=Math.min(40,(STATE.agi+(hasBionic?1:0))*1.5+dodgeBonus);
+  const dodgeChance=Math.min(40,(STATE.agi+(hasBionic?1:0))*1.5+dodgeBonus+agilityDodgeBonus);
   if(Math.random()*100<dodgeChance){battleLog('Вы увернулись от атаки врага!');renderBattle();$('battleTurn').textContent='Ваш ход';return;}
   if(STATE.defend){dmg=Math.floor(dmg/2);STATE.defend=false;battleLog('Блок поглотил часть урона.');}
   STATE.hp-=dmg;

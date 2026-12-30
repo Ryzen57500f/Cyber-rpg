@@ -56,6 +56,9 @@ function renderHub(){
 }
 
 function addXp(amount){
+  // Кибер-интуиция: +10% опыта за уровень
+  const intuitionLvl=STATE.skills['Кибер-интуиция']||0;
+  amount=Math.floor(amount*(1+intuitionLvl*0.1));
   STATE.xp+=amount;
   log('Получено опыта: '+amount,'xp');
   beep('xp');
@@ -164,9 +167,22 @@ function learnSkill(name){
   if(lvl>=skl.maxLvl) return;
   if(STATE.skillPoints<skl.cost) return;
   STATE.skillPoints-=skl.cost; STATE.skills[name]=lvl+1;
-  if(skl.type==='vit'){STATE.maxHp+=skl.effect; STATE.hp=STATE.maxHp;}
-  else if(skl.type==='str') STATE.atk+=skl.effect;
-  else if(skl.type==='agi') STATE.def+=skl.effect;
+  if(skl.type==='vit'){
+    if(name==='Крепость'){STATE.maxHp+=skl.effect; STATE.hp=STATE.maxHp;}
+    else if(name==='Выживаемость'){STATE.maxHp+=skl.effect; STATE.def+=1; STATE.hp=STATE.maxHp;}
+  }
+  else if(skl.type==='str'){
+    if(name==='Силовой удар'){STATE.atk+=skl.effect;}
+    else if(name==='Мастерство оружия'){STATE.weaponAtk+=skl.effect;}
+  }
+  else if(skl.type==='agi'){
+    if(name==='Ловкость'){STATE.def+=skl.effect;}
+    else if(name==='Бойцовая ловкость'){} // бонусы считаются динамически в бою
+  }
+  else if(skl.type==='int'){
+    if(name==='Кибер-интуиция'){} // бонус к опыту считается в addXp
+    else if(name==='Кибернетика'){} // бонус к имплантам считается динамически
+  }
   renderHub(); renderChar();
 }
 
