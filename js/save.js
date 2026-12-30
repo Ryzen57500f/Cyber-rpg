@@ -19,6 +19,9 @@ function newGame(){
     weapon:'Кулаки',weaponAtk:0,armor:'Лохмотья',armorDef:0,item:'—',itemBonus:0,
     head:'—',headDef:0,body:'—',bodyDef:0,hands:'—',handsAtk:0,feet:'—',feetDef:0,
     mainItem:'—',mainBonus:0,extraItem:'—',extraBonus:0,
+    implant1:'—',implant1Bonus:0,implant1Type:'passive',
+    implant2:'—',implant2Bonus:0,implant2Type:'passive',
+    implant3:'—',implant3Bonus:0,implant3Type:'passive',
     servers:[false,false,false,false,false],day:1,log:[],enemy:null,defend:false,
     skillCooldowns:{},evadeNext:false,kills:0,visitedLocations:{slums:true},questsCompleted:[]
   });

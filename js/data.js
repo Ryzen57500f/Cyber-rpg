@@ -12,6 +12,10 @@ const STATE={
   feet:'—', feetDef:0,
   mainItem:'—', mainBonus:0,
   extraItem:'—', extraBonus:0,
+  /* Кибернетические импланты (Этап 4.2) */
+  implant1:'—', implant1Bonus:0, implant1Type:'passive',
+  implant2:'—', implant2Bonus:0, implant2Type:'passive',
+  implant3:'—', implant3Bonus:0, implant3Type:'passive',
   servers:[false,false,false,false,false],
   day:1, log:[], enemy:null, defend:false, currentLocation:'slums',
   str:5, agi:5, int:5, vit:5, statPoints:0, skillPoints:0, skills:[],
@@ -125,7 +129,14 @@ const ITEMS=[
   {id:'data_port',name:'Дата-порт',type:'mainItem',bonus:3,price:70,desc:'Бонус +3'},
   /* Дополнительный предмет (Этап 4.1) */
   {id:'energy_cell',name:'Энергетический элемент',type:'extraItem',bonus:4,price:60,desc:'Бонус +4'},
-  {id:'radio',name:'Рация',type:'extraItem',bonus:2,price:40,desc:'Бонус +2'}
+  {id:'radio',name:'Рация',type:'extraItem',bonus:2,price:40,desc:'Бонус +2'},
+  /* Кибернетические импланты (Этап 4.2) */
+  {id:'neuro_accelerator',name:'Нейроускоритель',type:'implant',bonus:2,price:200,desc:'Активный: +2 урона крита'},
+  {id:'optical_module',name:'Оптический модуль',type:'implant',bonus:5,price:180,desc:'Пассивный: +5 шанс уворота'},
+  {id:'energy_stabilizer',name:'Энергетический стабилизатор',type:'implant',bonus:20,price:220,desc:'Пассивный: +20 макс. HP'},
+  {id:'bionic_processor',name:'Бионический процессор',type:'implant',bonus:1,price:250,desc:'Пассивный: +1 ко всем характеристикам'},
+  {id:'cloak_system',name:'Система маскировки',type:'implant',bonus:3,price:300,desc:'Активный: +3 шанс увернуться от следующего удара'},
+  {id:'reaction_booster',name:'Усилитель реакции',type:'implant',bonus:2,price:280,desc:'Пассивный: +2 урона'}
 ];
 
 const QUESTS=[

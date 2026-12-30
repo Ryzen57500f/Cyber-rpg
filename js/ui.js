@@ -135,6 +135,20 @@ function renderChar(){
     ed.innerHTML='<span>'+label+':</span> <b>'+STATE[key]+'</b>'+(bonus?' ('+bonus+suffix+')':'');
     s.appendChild(ed);
   });
+
+  // Импланты на экране персонажа
+  const imp=document.createElement('div');
+  imp.className='stat';
+  imp.innerHTML='<span class="label">Импланты</span>';
+  s.appendChild(imp);
+  [['Слот 1','implant1','implant1Bonus'],['Слот 2','implant2','implant2Bonus'],['Слот 3','implant3','implant3Bonus']].forEach(([label,key,bonusKey])=>{
+    const ed=document.createElement('div');
+    ed.className='inv-item';
+    ed.style.fontSize='0.75rem';
+    ed.style.marginTop='4px';
+    ed.innerHTML='<span>'+label+':</span> <b>'+STATE[key]+'</b>'+(STATE[bonusKey]?' ('+STATE[bonusKey]+')':'');
+    s.appendChild(ed);
+  });
 }
 
 function improveStat(key){
@@ -193,7 +207,7 @@ function renderTrade(){
     const it=ITEMS.find(i=>i.id===itemId);
     if(!it) return;
     const price=Math.floor(it.price*t.priceMod*buyMod);
-    const owned=(it.type==='weapon'&&STATE.weapon===it.name)||(it.type==='armor'&&STATE.armor===it.name)||(it.type==='head'&&STATE.head===it.name)||(it.type==='body'&&STATE.body===it.name)||(it.type==='hands'&&STATE.hands===it.name)||(it.type==='feet'&&STATE.feet===it.name)||(it.type==='mainItem'&&STATE.mainItem===it.name)||(it.type==='extraItem'&&STATE.extraItem===it.name);
+    const owned=(it.type==='weapon'&&STATE.weapon===it.name)||(it.type==='armor'&&STATE.armor===it.name)||(it.type==='head'&&STATE.head===it.name)||(it.type==='body'&&STATE.body===it.name)||(it.type==='hands'&&STATE.hands===it.name)||(it.type==='feet'&&STATE.feet===it.name)||(it.type==='mainItem'&&STATE.mainItem===it.name)||(it.type==='extraItem'&&STATE.extraItem===it.name)||(it.type==='implant'&&(STATE.implant1===it.name||STATE.implant2===it.name||STATE.implant3===it.name));
     const canAfford=STATE.gold>=price;
     const d=document.createElement('div');
     d.className='inv-item';
@@ -244,6 +258,13 @@ function renderTrade(){
     const base=ITEMS.find(i=>i.name===STATE.extraItem);
     sellable.push({id:'sell_extraItem',name:STATE.extraItem,price:base?Math.floor(base.price*sellMod):10});
   }
+  for(let s=1;s<=3;s++){
+    const key='implant'+s;
+    if(STATE[key]&&STATE[key]!=='—'){
+      const base=ITEMS.find(i=>i.name===STATE[key]);
+      sellable.push({id:'sell_implant'+s,name:STATE[key],price:base?Math.floor(base.price*sellMod):10});
+    }
+  }
   Object.keys(STATE.resources||{}).forEach(r=>{
     sellable.push({id:'sell_res_'+r,name:r+' x'+(STATE.resources[r]||0),price:Math.floor(5*sellMod)*(STATE.resources[r]||0)});
   });
@@ -283,6 +304,14 @@ function buyItem(itemId, cityId){
   else if(it.type==='feet'){STATE.feet=it.name; STATE.feetDef=it.def; log('Надето на ноги у '+t.name+': '+it.name+' (+'+it.def+' броня) за '+price+' caps','loot');}
   else if(it.type==='mainItem'){STATE.mainItem=it.name; STATE.mainBonus=it.bonus; log('Основной предмет у '+t.name+': '+it.name+' (+'+it.bonus+') за '+price+' caps','loot');}
   else if(it.type==='extraItem'){STATE.extraItem=it.name; STATE.extraBonus=it.bonus; log('Доп. предмет у '+t.name+': '+it.name+' (+'+it.bonus+') за '+price+' caps','loot');}
+  else if(it.type==='implant'){
+    // Установить implant в первый свободный слот
+    if(STATE.implant1==='—'){STATE.implant1=it.name; STATE.implant1Bonus=it.bonus; STATE.implant1Type='passive';}
+    else if(STATE.implant2==='—'){STATE.implant2=it.name; STATE.implant2Bonus=it.bonus; STATE.implant2Type='passive';}
+    else if(STATE.implant3==='—'){STATE.implant3=it.name; STATE.implant3Bonus=it.bonus; STATE.implant3Type='passive';}
+    else {log('Все слоты имплантов заняты.');return;}
+    log('Имплант установлен у '+t.name+': '+it.name+' ('+it.bonus+') за '+price+' caps','loot');
+  }
   else if(it.type==='consumable'){STATE.hp=Math.min(STATE.maxHp,STATE.hp+it.heal); log('Куплен и использован '+it.name+' за '+price+' caps. +'+it.heal+' HP.','heal');}
   renderHub(); renderTrade();
 }
@@ -355,6 +384,16 @@ function sellItem(itemId){
     STATE.gold+=price;
     log('Продано '+t.name+': '+STATE.extraItem+' за '+price+' caps','loot');
     STATE.extraItem='—'; STATE.extraBonus=0;
+  }else if(itemId.startsWith('sell_implant')){
+    const slot=itemId.replace('sell_implant','');
+    const nameKey='implant'+slot;
+    const bonusKey='implant'+slot+'Bonus';
+    if(!STATE[nameKey]||STATE[nameKey]==='—'){log('Нет импланта в слоте '+slot+' для продажи.');return;}
+    const base=ITEMS.find(i=>i.name===STATE[nameKey]);
+    const price=Math.floor((base?base.price:10)*sellMod);
+    STATE.gold+=price;
+    log('Продано '+t.name+': '+STATE[nameKey]+' за '+price+' caps','loot');
+    STATE[nameKey]='—'; STATE[bonusKey]=0;
   }else if(itemId.startsWith('sell_res_')){
     const res=itemId.replace('sell_res_','');
     if(!STATE.resources[res]||STATE.resources[res]<=0){log('Нет ресурса для продажи.');return;}

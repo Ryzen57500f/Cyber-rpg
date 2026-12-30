@@ -111,7 +111,7 @@ ok('Каждый навык SKILLS имеет корректные поля', ()
 ok('Каждый предмет ITEMS имеет корректные поля', () => {
   for (const it of ITEMS) {
     assert.ok(['id', 'name', 'type', 'price', 'desc'].every(f => f in it), `предмет ${it.name || '?'} неполный`);
-    assert.ok(['weapon', 'armor', 'consumable', 'head', 'body', 'hands', 'feet', 'mainItem', 'extraItem'].includes(it.type), `предмет ${it.name}: неизвестный тип ${it.type}`);
+    assert.ok(['weapon', 'armor', 'consumable', 'head', 'body', 'hands', 'feet', 'mainItem', 'extraItem', 'implant'].includes(it.type), `предмет ${it.name}: неизвестный тип ${it.type}`);
     assert.ok(it.price >= 0, `предмет ${it.name}: цена не может быть отрицательной`);
   }
 });

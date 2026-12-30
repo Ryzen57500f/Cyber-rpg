@@ -1,6 +1,11 @@
 /* ===== Cyber-RPG: combat system (from js/game.js monolith) ===== */
 
 function startBattle(enemy,serverIdx){
+  // Пассивный имплант: Энергетический стабилизатор +20 макс. HP
+  const hasStab = STATE.implant1==='Энергетический стабилизатор' || STATE.implant2==='Энергетический стабилизатор' || STATE.implant3==='Энергетический стабилизатор';
+  const stabBonus = hasStab ? 20 : 0;
+  STATE.maxHp += stabBonus;
+  STATE.hp = Math.min(STATE.hp + stabBonus, STATE.maxHp);
   STATE.enemy={...enemy, hp:enemy.hp, maxHp:enemy.hp, _srv:serverIdx};
   STATE.defend=false;STATE.evadeNext=false;
   $('location').classList.remove('active');
@@ -50,9 +55,14 @@ function renderBattleSkills(){
 function playerAct(action){
   const e=STATE.enemy;
   let dmg=0,text='';
+  // Пассивные бонусы имплантов
+  const hasReaction = STATE.implant1==='Усилитель реакции' || STATE.implant2==='Усилитель реакции' || STATE.implant3==='Усилитель реакции';
+  const hasBionic = STATE.implant1==='Бионический процессор' || STATE.implant2==='Бионический процессор' || STATE.implant3==='Бионический процессор';
+  const atkBonus = (hasReaction?2:0) + (hasBionic?1:0);
+  const defBonus = (hasBionic?1:0);
   if(action==='attack'){
-    dmg=Math.max(1,STATE.atk+STATE.weaponAtk-Math.floor(e.def/2));
-    const critChance=Math.min(50,STATE.agi*2);
+    dmg=Math.max(1,STATE.atk+STATE.weaponAtk+atkBonus-Math.floor((e.def+defBonus)/2));
+    const critChance=Math.min(50,(STATE.agi+(hasBionic?1:0))*2);
     if(Math.random()*100<critChance){dmg=Math.floor(dmg*1.5);text+=' КРИТ! ';}
     e.hp-=dmg;
     text='Вы наносите '+dmg+' урона '+e.name+'.';
@@ -62,7 +72,7 @@ function playerAct(action){
     text='Вы в stance блокирования.';
     battleLog(text);beep('ui');
   }else if(action==='rage'){
-    dmg=Math.max(1,(STATE.atk+STATE.weaponAtk)*2-Math.floor(e.def/2));
+    dmg=Math.max(1,(STATE.atk+STATE.weaponAtk+atkBonus)*2-Math.floor((e.def+defBonus)/2));
     e.hp-=dmg;
     STATE.hp=Math.max(1,STATE.hp-10);
     text='Приступ ненависти! '+dmg+' урона. Вы теряете 10 HP.';
@@ -77,8 +87,13 @@ function playerAct(action){
 function enemyTurn(){
   const e=STATE.enemy;
   let dmg=Math.max(1,e.atk-Math.floor((STATE.def+STATE.armorDef)/2));
+  // Пассивные бонусы имплантов
+  const hasOptical = STATE.implant1==='Оптический модуль' || STATE.implant2==='Оптический модуль' || STATE.implant3==='Оптический модуль';
+  const hasBionic = STATE.implant1==='Бионический процессор' || STATE.implant2==='Бионический процессор' || STATE.implant3==='Бионический процессор';
+  const defBonus = (hasBionic?1:0);
+  const dodgeBonus = (hasOptical?5:0);
   if(STATE.evadeNext){STATE.evadeNext=false;battleLog('Вы увернулись от атаки!');renderBattle();$('battleTurn').textContent='Ваш ход';return;}
-  const dodgeChance=Math.min(40,STATE.agi*1.5);
+  const dodgeChance=Math.min(40,(STATE.agi+(hasBionic?1:0))*1.5+dodgeBonus);
   if(Math.random()*100<dodgeChance){battleLog('Вы увернулись от атаки врага!');renderBattle();$('battleTurn').textContent='Ваш ход';return;}
   if(STATE.defend){dmg=Math.floor(dmg/2);STATE.defend=false;battleLog('Блок поглотил часть урона.');}
   STATE.hp-=dmg;
