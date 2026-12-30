@@ -499,6 +499,84 @@ function drawMiniMap(){
   $('minimapHint').textContent=cur?'Ты в '+MAP[cur].name+': '+MAP[cur].desc:'';
 }
 
+/* ===== Инвентарь и крафт (Этап 3) ===== */
+
+function renderInventory(){
+  const resCont=$('invResources'); if(!resCont) return;
+  resCont.innerHTML='';
+  const res=document.createElement('div');
+  res.style.marginBottom='12px';
+  const resKeys=Object.keys(STATE.resources||{});
+  if(resKeys.length===0){
+    res.textContent='Ресурсы пусты.';
+  }else{
+    res.innerHTML='<b>Ресурсы:</b><br>'+resKeys.map(r=>{
+      const t=RESOURCE_TYPES[r];
+      return resourceIcon(r)+' '+r+': '+(STATE.resources[r]||0)+(t?' ('+t.rarity+')':'');
+    }).join(' | ');
+  }
+  resCont.appendChild(res);
+
+  const itemCont=$('invItems'); if(!itemCont) return;
+  itemCont.innerHTML='';
+  const items=[];
+  if(STATE.weapon&&STATE.weapon!=='Кулаки') items.push({name:STATE.weapon,type:'оружие',bonus:STATE.weaponAtk?' +'+STATE.weaponAtk+' урона':''});
+  if(STATE.armor&&STATE.armor!=='Лохмотья') items.push({name:STATE.armor,type:'броня',bonus:STATE.armorDef?' +'+STATE.armorDef+' броня':''});
+  if(STATE.item&&STATE.item!=='—') items.push({name:STATE.item,type:'предмет',bonus:STATE.itemBonus?' +'+STATE.itemBonus:''});
+  if(items.length===0){
+    itemCont.innerHTML='<b>Экипировка:</b><br>Надето по умолчанию.';
+  }else{
+    itemCont.innerHTML='<b>Экипировка:</b><br>'+items.map(i=>i.type+': '+i.name+(i.bonus?' ('+i.bonus+')':'')).join('<br>');
+  }
+}
+
+function renderCraft(){
+  const cont=$('craftList'); if(!cont) return;
+  cont.innerHTML='';
+  CRAFTING_RECIPES.forEach(recipe=>{
+    const canAfford=Object.entries(recipe.cost).every(([r,amount])=>(STATE.resources[r]||0)>=amount);
+    const d=document.createElement('div');
+    d.className='inv-item';
+    d.style.marginBottom='8px';
+    d.style.padding='8px';
+    d.style.border='1px solid '+ (canAfford?'#0aff88':'#555');
+    d.style.borderRadius='4px';
+    const costHtml=Object.entries(recipe.cost).map(([r,amount])=>{
+      const have=STATE.resources[r]||0;
+      return resourceIcon(r)+' '+r+': '+have+'/'+amount+(have<amount?' <span style="color:#ff5555">(не хватает)</span>':'');
+    }).join(' | ');
+    d.innerHTML='<b>'+recipe.name+'</b> — '+recipe.desc+'<br>'+costHtml+'<br>'+
+      (canAfford?
+        '<button class="btn secondary" style="font-size:0.7rem;padding:4px 8px;margin-top:4px" onclick="craftItem(\''+recipe.id+'\')">Создать</button>':
+        '<span style="color:#ff5555;font-size:0.7rem">Недостаточно ресурсов</span>');
+    cont.appendChild(d);
+  });
+}
+
+function craftItem(recipeId){
+  const recipe=CRAFTING_RECIPES.find(r=>r.id===recipeId);
+  if(!recipe){log('Рецепт не найден.');return;}
+  const canAfford=Object.entries(recipe.cost).every(([r,amount])=>(STATE.resources[r]||0)>=amount);
+  if(!canAfford){log('Недостаточно ресурсов для крафта.');return;}
+  Object.entries(recipe.cost).forEach(([r,amount])=>{
+    STATE.resources[r]-=amount;
+    if(STATE.resources[r]<=0) delete STATE.resources[r];
+  });
+  if(recipe.type==='weapon'){
+    const it=ITEMS.find(i=>i.id===recipe.result);
+    if(it){STATE.weapon=it.name; STATE.weaponAtk=it.atk; log('Создано оружие: '+it.name+' (+'+it.atk+' урона)','loot');}
+  }else if(recipe.type==='armor'){
+    const it=ITEMS.find(i=>i.id===recipe.result);
+    if(it){STATE.armor=it.name; STATE.armorDef=it.def; log('Создана броня: '+it.name+' (+'+it.def+' броня)','loot');}
+  }else if(recipe.type==='consumable'){
+    const it=ITEMS.find(i=>i.id===recipe.result);
+    if(it){STATE.hp=Math.min(STATE.maxHp,STATE.hp+it.heal); log('Создан и использован '+it.name+'. +'+it.heal+' HP.','heal');}
+  }
+  renderHub();
+  renderInventory();
+  renderCraft();
+}
+
 function renderActionBar(){
   const cont=$('skillSlots'); cont.innerHTML='';
   SKILLS.forEach((skl,idx)=>{

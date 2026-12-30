@@ -117,7 +117,15 @@ const RESOURCE_ICONS={
   'биоматериал':'🧬','артефакты':'💎'
 };
 
+/* Рецепты крафта — создание предметов из собранных ресурсов (Этап 3) */
+const CRAFTING_RECIPES=[
+  {id:'craft_blade',name:'Холодный клинок',type:'weapon',atk:8,result:'blade',cost:{'металлолом':5,'компоненты':2},desc:'Урон +8'},
+  {id:'craft_vest',name:'Кибержилет',type:'armor',def:7,result:'vest',cost:{'металлолом':4,'электроника':3},desc:'Броня +7'},
+  {id:'craft_injector',name:'Инъектор HP',type:'consumable',heal:40,result:'injector',cost:{'биоматериал':2,'данные':1},desc:'Восстановить 40 HP'},
+  {id:'craft_gloves',name:'Усиленные перчатки',type:'weapon',atk:12,result:'gloves',cost:{'металл':3,'чипы':2},desc:'Урон +12'}
+];
+
 /* Экспорт данных для Node-тестов (в браузере module не определен — код не выполнится) */
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { STATE, SERVERS, ENEMIES, MAP_POS, MAP, SKILLS, ITEMS, QUESTS, RESOURCE_ICONS, RESOURCE_TYPES };
+  module.exports = { STATE, SERVERS, ENEMIES, MAP_POS, MAP, SKILLS, ITEMS, QUESTS, RESOURCE_ICONS, RESOURCE_TYPES, CRAFTING_RECIPES };
 }

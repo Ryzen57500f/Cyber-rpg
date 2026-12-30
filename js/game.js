@@ -76,6 +76,22 @@ document.addEventListener('DOMContentLoaded',()=>{
     $('shop').classList.add('active');
     renderShop();
   });
+  const btnInventory=$('btnInventory');
+  if(btnInventory) btnInventory.addEventListener('click',()=>{
+    $('hub').classList.remove('active');
+    $('inventory').classList.add('active');
+    renderInventory();
+  });
+  const btnInvToHub=$('btnInvToHub');
+  if(btnInvToHub) btnInvToHub.addEventListener('click',toHub);
+  const btnCraft=$('btnCraft');
+  if(btnCraft) btnCraft.addEventListener('click',()=>{
+    $('hub').classList.remove('active');
+    $('craft').classList.add('active');
+    renderCraft();
+  });
+  const btnCraftToHub=$('btnCraftToHub');
+  if(btnCraftToHub) btnCraftToHub.addEventListener('click',toHub);
   const btnShopToHub=$('btnShopToHub');
   if(btnShopToHub) btnShopToHub.addEventListener('click',toHub);
   const btnAttack=$('btnAttack');

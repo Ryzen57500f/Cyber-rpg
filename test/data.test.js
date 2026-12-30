@@ -6,7 +6,7 @@
 const assert = require('assert');
 
 // data.js экспортирует данные через module.exports (в браузере module не определен — код не выполнится)
-const { STATE, SERVERS, ENEMIES, MAP_POS, MAP, SKILLS, ITEMS, QUESTS, RESOURCE_ICONS } = require('../js/data.js');
+const { STATE, SERVERS, ENEMIES, MAP_POS, MAP, SKILLS, ITEMS, QUESTS, RESOURCE_ICONS, RESOURCE_TYPES, CRAFTING_RECIPES } = require('../js/data.js');
 
 let passed = 0;
 function ok(name, fn) {
@@ -136,6 +136,19 @@ ok('Все ресурсы из зон MAP имеют иконки в RESOURCE_IC
   }
   for (const r of allResources) {
     assert.ok(r in RESOURCE_ICONS, `ресурс "${r}" не имеет иконки в RESOURCE_ICONS`);
+  }
+});
+
+// 12. CRAFTING_RECIPES — все рецепты корректны
+ok('Все рецепты крафта имеют корректные поля и ресурсы', () => {
+  for (const recipe of CRAFTING_RECIPES) {
+    assert.ok(['id','name','type','result','cost','desc'].every(f => f in recipe), `рецепт ${recipe.id || '?'} неполный`);
+    assert.ok(['weapon','armor','consumable'].includes(recipe.type), `рецепт ${recipe.id}: неизвестный тип ${recipe.type}`);
+    for (const [r, amount] of Object.entries(recipe.cost)) {
+      assert.ok(r in RESOURCE_TYPES, `рецепт ${recipe.id}: ресурс "${r}" не в RESOURCE_TYPES`);
+      assert.ok(r in RESOURCE_ICONS, `рецепт ${recipe.id}: ресурс "${r}" не в RESOURCE_ICONS`);
+      assert.ok(amount >= 1, `рецепт ${recipe.id}: количество ${r} должно быть >= 1`);
+    }
   }
 });
 
