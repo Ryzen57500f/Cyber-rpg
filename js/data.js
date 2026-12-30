@@ -206,7 +206,12 @@ const ECONOMY_BUY_MOD={
 /* Доля от цены, которую торговец платит при выкупе у игрока */
 const TRADE_SELL_BACK=0.5;
 
-/* Экспорт данных для Node-тестов (в браузере module не определен — код не выполнится) */
+/* Универсальный экспорт для Node.js и браузера */
+const GAME_DATA = { STATE, SERVERS, ENEMIES, MAP_POS, MAP, SKILLS, ITEMS, QUESTS, RESOURCE_ICONS, RESOURCE_TYPES, CRAFTING_RECIPES, TRADERS, ECONOMY_BUY_MOD, TRADE_SELL_BACK, EVENTS };
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { STATE, SERVERS, ENEMIES, MAP_POS, MAP, SKILLS, ITEMS, QUESTS, RESOURCE_ICONS, RESOURCE_TYPES, CRAFTING_RECIPES, TRADERS, ECONOMY_BUY_MOD, TRADE_SELL_BACK, EVENTS };
+  module.exports = GAME_DATA;
+}
+if (typeof window !== 'undefined') {
+  window.GAME_DATA = GAME_DATA;
 }

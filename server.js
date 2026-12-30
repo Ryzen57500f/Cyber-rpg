@@ -14,33 +14,8 @@ const path = require('path');
 const PORT = process.env.PORT || 3000;
 const WS_PATH = '/ws';
 
-// Загружаем игровые данные (те же, что на клиенте)
-let ENEMIES = [];
-let SKILLS = [];
-try {
-  const dataPath = path.join(__dirname, 'js', 'data.js');
-  const dataSrc = fs.readFileSync(dataPath, 'utf8');
-  // Извлекаем массивы ENEMIES и SKILLS из data.js через eval в изолированном контексте
-  const ctx = { ENEMIES: [], SKILLS: [], module: { exports: {} } };
-  // Убираем экспорт в конце, чтобы не конфликтовал
-  const cleanSrc = dataSrc.replace(/if \(typeof module !== 'undefined'\)[\s\S]*$/, '');
-  new Function('ENEMIES', 'SKILLS', cleanSrc).call(ctx, ctx.ENEMIES, ctx.SKILLS);
-  ENEMIES = ctx.ENEMIES.length ? ctx.ENEMIES : JSON.parse(fs.readFileSync(path.join(__dirname, 'js', 'data.js'), 'utf8').match(/const ENEMIES=\[[\s\S]*?\];/)[0].replace('const ENEMIES=', '').slice(0, -1));
-  SKILLS = ctx.SKILLS.length ? ctx.SKILLS : [];
-} catch (e) {
-  console.warn('Не удалось загрузить data.js на сервере:', e.message);
-  // Fallback минимальные данные
-  ENEMIES = [
-    { name: 'Сканер-дроид', icon: '🤖', tier: 1, hp: 40, atk: 5, def: 1, xp: 18, loot: ['Острый кабель', 2], dropChance: 0.5 },
-    { name: 'Страж Север-1', icon: '👹', tier: 5, hp: 300, atk: 18, def: 10, xp: 200, loot: ['Плазменный резак', 20], dropChance: 1.0, boss: true, serverIdx: 0 }
-  ];
-  SKILLS = [
-    { name: 'Крепость', desc: '+25 макс.ХП за уровень', cost: 1, maxLvl: 10, type: 'vit', effect: 25 },
-    { name: 'Силовой удар', desc: '+4 урона за уровень', cost: 1, maxLvl: 10, type: 'str', effect: 4 },
-    { name: 'Ловкость', desc: '+2 брони за уровень', cost: 1, maxLvl: 10, type: 'agi', effect: 2 },
-    { name: 'Кибер-интуиция', desc: '+10% опыта за уровень', cost: 1, maxLvl: 10, type: 'int', effect: 10 }
-  ];
-}
+// Загружаем игровые данные из общего модуля
+const { ENEMIES, SKILLS, SERVERS, MAP, MAP_POS, STATE, ITEMS, QUESTS, RESOURCE_ICONS, RESOURCE_TYPES, CRAFTING_RECIPES, TRADERS, ECONOMY_BUY_MOD, TRADE_SELL_BACK, EVENTS } = require('./js/data.js');
 
 const SERVERS = ['Север-1 (Западный сектор)', 'Север-2 (Центральный узел)', 'Север-3 (Восточный блок)', 'Север-4 (Южный периметр)', 'Север-5 (Ядро)'];
 
