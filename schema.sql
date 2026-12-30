@@ -65,6 +65,14 @@ create table market_transactions (
   created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
 
+-- Состояние мира (общее для всех игроков): уничтоженные серверы-боссы
+create table world_state (
+  id uuid default gen_random_uuid() primary key,
+  key text unique not null,
+  value jsonb not null default '{}'::jsonb,
+  updated_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
 -- Включаем RLS
 alter table players enable row level security;
 alter table player_state enable row level security;
@@ -87,3 +95,8 @@ create policy "Участники кланов видны всем" on clan_memb
 create policy "Территории видны всем" on territories for select using (true);
 create policy "Объявления рынка видны всем" on market_listings for select using (true);
 create policy "История сделок видна всем" on market_transactions for select using (true);
+
+-- Мировое состояние видно и правится всеми (общий мир для всех игроков, MVP)
+create policy "Мировое состояние видно всем" on world_state for select using (true);
+create policy "Мировое состояние создаётся всеми" on world_state for insert with check (true);
+create policy "Мировое состояние правится всеми" on world_state for update using (true);

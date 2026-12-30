@@ -2,6 +2,33 @@
 
 /* ===== PvP Арена — бой с клоном игрока (Этап 5) ===== */
 function startPvPBattle(){
+  // Если подключён серверный WebSocket — ведём бой с клоном на сервере
+  if(typeof sendGameAction!=='undefined' && gameSocket && gameSocket.readyState===WebSocket.OPEN && wsAuthOk){
+    const clone={
+      name:'Клон '+STATE.name, icon:'👥',
+      hp:STATE.maxHp, maxHp:STATE.maxHp,
+      atk:STATE.atk, def:STATE.def, agi:STATE.agi,
+      weaponAtk:STATE.weaponAtk, armorDef:STATE.armorDef,
+      implant1:STATE.implant1, implant2:STATE.implant2, implant3:STATE.implant3,
+      skills:{...STATE.skills}, skillCooldowns:{...STATE.skillCooldowns},
+      xp:0, dropChance:0, tier:1
+    };
+    sendGameAction({
+      type:'start_battle',
+      enemyState: clone,
+      playerState:{
+        name:STATE.name,hp:STATE.hp,maxHp:STATE.maxHp,atk:STATE.atk,def:STATE.def,agi:STATE.agi,
+        weaponAtk:STATE.weaponAtk,armorDef:STATE.armorDef,
+        implant1:STATE.implant1,implant2:STATE.implant2,implant3:STATE.implant3,
+        skills:STATE.skills,skillCooldowns:STATE.skillCooldowns
+      }
+    });
+    $('location').classList.remove('active');
+    $('battle').classList.add('active');
+    battleLog('Арена PvP: встречен клон '+clone.name+'. (серверный бой)');
+    return;
+  }
+  // Локальный бой с клоном (без сервера)
   const clone={...STATE, name:'Клон '+STATE.name, hp:STATE.maxHp, maxHp:STATE.maxHp, enemy:null};
   STATE.enemy=clone;
   STATE.defend=false;STATE.evadeNext=false;
@@ -80,6 +107,7 @@ function renderBattleFromServer(msg){
 function endBattleFromServer(win,msg){
   $('battle').classList.remove('active');
   $('hub').classList.add('active');
+  const isPvP = msg.enemy && msg.enemy.name && msg.enemy.name.startsWith('Клон');
   if(win){
     STATE.kills=(STATE.kills||0)+(msg.kills||1);
     addXp(msg.xp||0);
@@ -88,11 +116,21 @@ function endBattleFromServer(win,msg){
     if(msg.loot){
       giveLoot(msg.loot.name, msg.loot.atk, 0, 0);
     }
+    if(msg.serverIdx !== null && msg.serverIdx !== undefined){
+      STATE.servers[msg.serverIdx] = true;
+      log('Сервер '+SERVERS[msg.serverIdx]+' уничтожен!');
+    }
+    if(STATE.servers.every(Boolean)){ endGame(true); }
   }else{
     STATE.hp=Math.floor(STATE.maxHp*0.3);
     log('Поражение... Вы сбежали, тяжело ранен.');
   }
   renderHub();
+  // Сохраняем результат боя в облаке (XP, золото, убийства, состояние серверов)
+  if (wsAuthOk){
+    saveToSupabase().catch(() => {});
+    if (!isPvP) saveWorldState({ servers: STATE.servers }).catch(() => {});
+  }
 }
 
 function renderBattle(){
@@ -211,6 +249,7 @@ function flee(){
 
 function endBattle(win){
   const e=STATE.enemy;
+  const isPvP=e.name&&e.name.startsWith('Клон');
   $('battle').classList.remove('active');
   $('hub').classList.add('active');
   if(win){
@@ -219,7 +258,6 @@ function endBattle(win){
     addXp(e.xp);
     log('Победа над '+e.name+'.');
     STATE.gold+=15; log('+15 капсул.','loot');
-    const isPvP=e.name&&e.name.startsWith('Клон');
     if(!isPvP && Math.random()<e.dropChance) giveLoot(e.loot[0],e.loot[1],0,0);
     if(!isPvP && e._srv!==null && e._srv!==undefined){
       STATE.servers[e._srv]=true;
@@ -238,6 +276,11 @@ function endBattle(win){
     log('Поражение... Вы сбежали, тяжело ранен.');
   }
   renderHub();
+  // Сохраняем результат боя в облаке (XP, золото, убийства, состояние серверов)
+  if (wsAuthOk){
+    saveToSupabase().catch(() => {});
+    if (!isPvP) saveWorldState({ servers: STATE.servers }).catch(() => {});
+  }
 }
 
 function endGame(win){

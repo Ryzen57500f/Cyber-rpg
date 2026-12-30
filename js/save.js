@@ -23,6 +23,26 @@ async function loadFromSupabase(){
   return true;
 }
 
+// Синхронизация общего состояния мира (уничтоженные серверы-боссы) между всеми игроками
+async function saveWorldState(world){
+  const sb = getSupabase();
+  if(!sb){ log('Supabase не инициализирован.'); return false; }
+  const { error } = await sb.from('world_state').upsert(
+    { key: 'servers', value: world, updated_at: new Date().toISOString() },
+    { onConflict: 'key' }
+  );
+  if(error){ log('Ошибка синхронизации мира: '+error.message); return false; }
+  return true;
+}
+
+async function loadWorldState(){
+  const sb = getSupabase();
+  if(!sb){ return null; }
+  const { data, error } = await sb.from('world_state').select('value').eq('key', 'servers').single();
+  if(error || !data){ return null; }
+  return data.value;
+}
+
 async function saveGame(){
   const saved = await saveToSupabase();
   if(!saved){
@@ -37,6 +57,11 @@ async function loadGame(){
     const raw=localStorage.getItem('cyberrpg_save');
     if(!raw){log('Сохранение не найдено.');return;}
     Object.assign(STATE,JSON.parse(raw));
+  }
+  // Синхронизируем общее состояние мира: серверы-боссы, уничтоженные другими игроками, остаются уничтоженными
+  const world = await loadWorldState();
+  if(world && Array.isArray(world.servers)){
+    world.servers.forEach((v,i)=>{ if(v) STATE.servers[i]=true; });
   }
   log('Игра загружена.');
   renderHub();

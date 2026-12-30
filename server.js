@@ -99,9 +99,9 @@ function implantHas(player, name) {
 
 // ---- Боевая логика (серверная, идентичная клиентской) ----
 
-function serverStartBattle(player, enemyIndex) {
-  const enemyTemplate = ENEMIES[enemyIndex];
-  if (!enemyTemplate) return null;
+function serverStartBattle(player, enemyIndex, enemyState) {
+  const template = enemyState || ENEMIES[enemyIndex];
+  if (!template) return null;
 
   // Пассивный имплант: Энергетический стабилизатор +20 макс. HP
   const hasStab = implantHas(player, 'Энергетический стабилизатор');
@@ -112,14 +112,14 @@ function serverStartBattle(player, enemyIndex) {
   const battle = {
     id: generateId(),
     playerId: player.playerId,
-    enemy: { ...enemyTemplate, hp: enemyTemplate.hp, maxHp: enemyTemplate.hp, _srv: enemyTemplate.serverIdx !== undefined ? enemyTemplate.serverIdx : null },
+    enemy: { ...template, hp: template.hp, maxHp: template.maxHp, _srv: template.serverIdx !== undefined ? template.serverIdx : null },
     playerHp: hp,
     playerMaxHp: maxHp,
     turn: 'player',
     playerDefend: false,
     playerEvadeNext: false,
     skillCooldowns: { ...(player.skillCooldowns || {}) },
-    serverIdx: enemyTemplate.serverIdx !== undefined ? enemyTemplate.serverIdx : null,
+    serverIdx: template.serverIdx !== undefined ? template.serverIdx : null,
     finished: false,
     result: null,
     log: [],
@@ -333,7 +333,8 @@ function broadcastBattleUpdate(battleId, ws) {
     xp: battle.xp,
     gold: battle.gold,
     loot: battle.loot,
-    kills: battle.kills
+    kills: battle.kills,
+    serverIdx: battle.serverIdx
   };
   if (ws) {
     ws.send(JSON.stringify(state));
@@ -366,7 +367,7 @@ wss.on('connection', (ws) => {
         if (currentBattleId) { ws.send(JSON.stringify({ type: 'error', message: 'Уже в бою' })); return; }
 
         const playerState = msg.playerState || {};
-        const battle = serverStartBattle({ playerId, ...playerState }, msg.enemyIndex);
+        const battle = serverStartBattle({ playerId, ...playerState }, msg.enemyIndex, msg.enemyState);
         if (!battle) { ws.send(JSON.stringify({ type: 'error', message: 'Враг не найден' })); return; }
 
         currentBattleId = battle.id;
@@ -389,7 +390,8 @@ wss.on('connection', (ws) => {
           playerMaxHp: battle.playerMaxHp,
           turn: battle.turn,
           skillCooldowns: battle.skillCooldowns,
-          log: battle.log
+          log: battle.log,
+          serverIdx: battle.serverIdx
         }));
         break;
 
