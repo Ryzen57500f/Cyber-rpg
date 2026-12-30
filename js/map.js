@@ -183,7 +183,7 @@ function varSafe(name){
 }
 
 function zoneEmoji(id){
-  const em={slums:'🏚️',scrap_yard:'🗑️',factory:'🏭',downtown:'🏙️',power_plant:'⚡',server_alpha:'🖥️',server_beta:'🖥️',server_gamma:'🖥️',old_city:'🏚️',server_delta:'🖥️',core_access:'🚪',server_omega:'🔥'};
+  const em={slums:'🏚️',scrap_yard:'🗑️',factory:'🏭',downtown:'🏙️',power_plant:'⚡',server_alpha:'🖥️',server_beta:'🖥️',server_gamma:'🖥️',old_city:'🏚️',server_delta:'🖥️',core_access:'🚪',server_omega:'🔥',bunker:'🏰',corporate_spire:'🏢'};
   return em[id]||'📍';
 }
 
