@@ -99,4 +99,5 @@ document.addEventListener('DOMContentLoaded',()=>{
     renderMap();
   });
   renderHUD();
+  $('actionBar').style.display='none';
 });
