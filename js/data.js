@@ -9,7 +9,24 @@ const STATE={
   day:1, log:[], enemy:null, defend:false, currentLocation:'slums',
   str:5, agi:5, int:5, vit:5, statPoints:0, skillPoints:0, skills:[],
   gold:50, skillCooldowns:{}, evadeNext:false,
-  kills:0, visitedLocations:{slums:true}, questsCompleted:[]
+  kills:0, visitedLocations:{slums:true}, questsCompleted:[],
+  resources:{}
+};
+
+/* Типы ресурсов — описание и редкость для системы сбора (Этап 2) */
+const RESOURCE_TYPES={
+  'металлолом':{name:'Металлолом',desc:'Базовый материал для крафта',rarity:'common'},
+  'электроника':{name:'Электроника',desc:'Компоненты для имплантов и гаджетов',rarity:'common'},
+  'компоненты':{name:'Компоненты',desc:'Запчасти для техники',rarity:'uncommon'},
+  'металл':{name:'Чистый металл',desc:'Высококачественный металл',rarity:'uncommon'},
+  'топливо':{name:'Топливо',desc:'Энергетический элемент',rarity:'common'},
+  'данные':{name:'Данные',desc:'Зашифрованные данные машин',rarity:'rare'},
+  'чипы':{name:'Чипы',desc:'Процессорные чипы',rarity:'rare'},
+  'шифры':{name:'Шифры',desc:'Криптографические ключи',rarity:'epic'},
+  'оружие':{name:'Запасное оружие',desc:'Оружие для обмена или продажи',rarity:'common'},
+  'броня':{name:'Запасная броня',desc:'Броня для обмена или продажи',rarity:'common'},
+  'биоматериал':{name:'Биоматериал',desc:'Генетический материал',rarity:'rare'},
+  'артефакты':{name:'Артефакт',desc:'Редкая технология старого мира',rarity:'legendary'}
 };
 
 const SERVERS=[
@@ -49,24 +66,24 @@ const MAP_POS={
 };
 
 const MAP={
-  slums:{name:'Бассы',tier:1,desc:'Тщетные улочки под завалами.',connections:['scrap_yard','factory','sewers'],enemy:0,resources:['металлолом'],city:{name:'Прибежище в бассах',type:'поселение',desc:'Скрытое убежище выживших в руинах.'},economicValue:'низкая',visualStyle:'руины',pointsOfInterest:[]},
-  scrap_yard:{name:'Свалка',tier:1,desc:'Горы металла и старых дроидов.',connections:['slums','downtown','sewers'],enemy:1,resources:['металлолом','электроника'],city:false,economicValue:'низкая',visualStyle:'индустриальный мусор',pointsOfInterest:[]},
-  factory:{name:'Завод',tier:2,desc:'Сборочные линии машин.',connections:['slums','server_alpha','outpost'],enemy:2,resources:['компоненты','металл'],city:false,economicValue:'средняя',visualStyle:'заводской цех',pointsOfInterest:[]},
-  downtown:{name:'Центр города',tier:2,desc:'Руины бывшего центра.',connections:['scrap_yard','power_plant','server_beta','outpost'],enemy:3,resources:['компоненты'],city:{name:'Неон-Сити',type:'торговый',desc:'Главный торговый мегаполис региона.'},economicValue:'средняя',visualStyle:'городские руины',pointsOfInterest:[]},
-  power_plant:{name:'Электростанция',tier:2,desc:'Энергоузел города.',connections:['downtown','server_gamma','data_hub'],enemy:2,resources:['электроника','топливо'],city:{name:'Железный Район',type:'промышленный',desc:'Промышленный центр с заводами и мастерскими.'},economicValue:'высокая',visualStyle:'энергетический узел',pointsOfInterest:[]},
+  slums:{name:'Бассы',tier:1,desc:'Тщетные улочки под завалами.',connections:['scrap_yard','factory','sewers'],enemy:0,resources:['металлолом'],city:{name:'Прибежище в бассах',type:'поселение',desc:'Скрытое убежище выживших в руинах.',npc:[{name:'Выживший',dialogue:'Здесь безопаснее, чем на улицах. Береги себя.'}]},economicValue:'низкая',visualStyle:'руины',pointsOfInterest:['скрытое убежище']},
+  scrap_yard:{name:'Свалка',tier:1,desc:'Горы металла и старых дроидов.',connections:['slums','downtown','sewers'],enemy:1,resources:['металлолом','электроника'],city:false,economicValue:'низкая',visualStyle:'индустриальный мусор',pointsOfInterest:['куча хлама']},
+  factory:{name:'Завод',tier:2,desc:'Сборочные линии машин.',connections:['slums','server_alpha','outpost'],enemy:2,resources:['компоненты','металл'],city:false,economicValue:'средняя',visualStyle:'заводской цех',pointsOfInterest:['сборочный цех']},
+  downtown:{name:'Центр города',tier:2,desc:'Руины бывшего центра.',connections:['scrap_yard','power_plant','server_beta','outpost'],enemy:3,resources:['компоненты'],city:{name:'Неон-Сити',type:'торговый',desc:'Главный торговый мегаполис региона.',npc:[{name:'Торговец',dialogue:'Купи что-нибудь, пока есть что продавать.'}]},economicValue:'средняя',visualStyle:'городские руины',pointsOfInterest:['рынок']},
+  power_plant:{name:'Электростанция',tier:2,desc:'Энергоузел города.',connections:['downtown','server_gamma','data_hub'],enemy:2,resources:['электроника','топливо'],city:{name:'Железный Район',type:'промышленный',desc:'Промышленный центр с заводами и мастерскими.',npc:[{name:'Инженер',dialogue:'Электростанция работает на износ. Нужны детали.'}]},economicValue:'высокая',visualStyle:'энергетический узел',pointsOfInterest:['реактор']},
   server_alpha:{name:'Сервер-Альфа',tier:3,desc:'Первый центральный сервер.',connections:['factory','data_hub'],serverIdx:0,resources:['данные','чипы'],city:false,economicValue:'очень высокая',visualStyle:'серверная',pointsOfInterest:['узел доступа']},
   server_beta:{name:'Сервер-Бета',tier:3,desc:'Второй сервер узла.',connections:['downtown','server_farm'],serverIdx:1,resources:['данные','чипы'],city:false,economicValue:'очень высокая',visualStyle:'серверная',pointsOfInterest:['узел доступа']},
   server_gamma:{name:'Сервер-Гамма',tier:4,desc:'Третий сервер.',connections:['power_plant','old_city','server_farm'],serverIdx:2,resources:['данные','чипы','шифры'],city:false,economicValue:'очень высокая',visualStyle:'серверная',pointsOfInterest:['узел доступа']},
-  data_hub:{name:'Центр данных',tier:3,desc:'Архивы машин.',connections:['power_plant','server_alpha','server_farm'],enemy:5,resources:['данные','шифры'],city:{name:'Нексус-Станция',type:'научный',desc:'Научный центр и архив машин.'},economicValue:'высокая',visualStyle:'архив',pointsOfInterest:['хранилище архивов']},
+  data_hub:{name:'Центр данных',tier:3,desc:'Архивы машин.',connections:['power_plant','server_alpha','server_farm'],enemy:5,resources:['данные','шифры'],city:{name:'Нексус-Станция',type:'научный',desc:'Научный центр и архив машин.',npc:[{name:'Учёный',dialogue:'Мы изучаем технологии машин. Осторожно, они за нами следят.'}]},economicValue:'высокая',visualStyle:'архив',pointsOfInterest:['хранилище архивов']},
   server_farm:{name:'Ферма серверов',tier:3,desc:'Ряды серверных стоек.',connections:['server_beta','server_gamma','data_hub'],enemy:5,resources:['чипы','данные'],city:false,economicValue:'высокая',visualStyle:'серверная',pointsOfInterest:[]},
-  old_city:{name:'Старый город',tier:4,desc:'Заброшенные кварталы.',connections:['server_gamma','server_delta','research_lab'],enemy:7,resources:['металлолом','компоненты'],city:{name:'Старый город',type:'поселение',desc:'Заброшенные кварталы, теперь пристанище сопротивления.'},economicValue:'средняя',visualStyle:'городские руины',pointsOfInterest:['пристанище сопротивления']},
+  old_city:{name:'Старый город',tier:4,desc:'Заброшенные кварталы.',connections:['server_gamma','server_delta','research_lab'],enemy:7,resources:['металлолом','компоненты'],city:{name:'Старый город',type:'поселение',desc:'Заброшенные кварталы, теперь пристанище сопротивления.',npc:[{name:'Лидер сопротивления',dialogue:'Мы 싸жемся за свободу. Присоединяйся.'}]},economicValue:'средняя',visualStyle:'городские руины',pointsOfInterest:['пристанище сопротивления']},
   server_delta:{name:'Сервер-Дельта',tier:4,desc:'Четвёртый сервер.',connections:['old_city','core_access','research_lab','server_omega'],serverIdx:3,resources:['данные','чипы','шифры'],city:false,economicValue:'очень высокая',visualStyle:'серверная',pointsOfInterest:['узел доступа']},
   core_access:{name:'Проход в ядро',tier:5,desc:'Последняя преграда перед ядром.',connections:['server_delta','server_omega','black_zone'],enemy:8,resources:['топливо','чипы'],city:false,economicValue:'критическая',visualStyle:'корidor сервера',pointsOfInterest:['шлюз ядра']},
   server_omega:{name:'Сервер-Омега (Ядро)',tier:5,desc:'Главный сервер машин.',connections:['core_access','black_zone','server_delta'],serverIdx:4,resources:['данные','чипы','шифры'],city:false,economicValue:'критическая',visualStyle:'серверная ядра',pointsOfInterest:['ядро сети']},
-  sewers:{name:'Канализация',tier:1,desc:'Тёмные тоннели под городом.',connections:['slums','scrap_yard'],enemy:1,resources:['металлолом'],city:false,economicValue:'низкая',visualStyle:'тоннели',pointsOfInterest:[]},
-  outpost:{name:'Застава сопротивления',tier:2,desc:'Убежище бойцов.',connections:['factory','downtown'],enemy:2,resources:['оружие','броня'],city:{name:'Застава сопротивления',type:'поселение',desc:'Убежище бойцов и штаб сопротивления.'},economicValue:'средняя',visualStyle:'лагерь бойцов',pointsOfInterest:['штаб сопротивления']},
+  sewers:{name:'Канализация',tier:1,desc:'Тёмные тоннели под городом.',connections:['slums','scrap_yard'],enemy:1,resources:['металлолом'],city:false,economicValue:'низкая',visualStyle:'тоннели',pointsOfInterest:['заброшенный тоннель']},
+  outpost:{name:'Застава сопротивления',tier:2,desc:'Убежище бойцов.',connections:['factory','downtown'],enemy:2,resources:['оружие','броня'],city:{name:'Застава сопротивления',type:'поселение',desc:'Убежище бойцов и штаб сопротивления.',npc:[{name:'Командир заставы',dialogue:'Добро пожаловать, боец. Нужен соратник?'}]},economicValue:'средняя',visualStyle:'лагерь бойцов',pointsOfInterest:['штаб сопротивления']},
   research_lab:{name:'Секретная лаборатория',tier:4,desc:'Эксперименты над киборгами.',connections:['old_city','server_delta'],enemy:7,resources:['чипы','биоматериал'],city:false,economicValue:'высокая',visualStyle:'лаборатория',pointsOfInterest:['лаборатория экспериментов']},
-  black_zone:{name:'Чёрная зона',tier:5,desc:'Зона с аномалиями у ядра.',connections:['core_access','server_omega'],enemy:8,resources:['шифры','артефакты'],city:{name:'Чёрный Рынок',type:'подпольный',desc:'Подпольный рынок в аномальной зоне.'},economicValue:'критическая',visualStyle:'аномальная зона',pointsOfInterest:['точка аномалии']}
+  black_zone:{name:'Чёрная зона',tier:5,desc:'Зона с аномалиями у ядра.',connections:['core_access','server_omega'],enemy:8,resources:['шифры','артефакты'],city:{name:'Чёрный Рынок',type:'подпольный',desc:'Подпольный рынок в аномальной зоне.',npc:[{name:'Дилер',dialogue:'У меня есть редкие вещи. Для особых клиентов.'}]},economicValue:'критическая',visualStyle:'аномальная зона',pointsOfInterest:['точка аномалии']}
 };
 
 const SKILLS=[
@@ -102,5 +119,5 @@ const RESOURCE_ICONS={
 
 /* Экспорт данных для Node-тестов (в браузере module не определен — код не выполнится) */
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { STATE, SERVERS, ENEMIES, MAP_POS, MAP, SKILLS, ITEMS, QUESTS, RESOURCE_ICONS };
+  module.exports = { STATE, SERVERS, ENEMIES, MAP_POS, MAP, SKILLS, ITEMS, QUESTS, RESOURCE_ICONS, RESOURCE_TYPES };
 }

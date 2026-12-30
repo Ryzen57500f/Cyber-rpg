@@ -282,6 +282,8 @@ function goToLocation(id){
     }
   }
   info.innerHTML='<span class="loc-info-row">Регион: '+m.visualStyle+'. Опасность: уровень '+m.tier+'. Экономика: '+m.economicValue+'. '+cityHtml+'Ресурсы: '+(m.resources&&m.resources.length?m.resources.join(', '):'—')+'. '+(m.pointsOfInterest&&m.pointsOfInterest.length?'Точки интереса: '+m.pointsOfInterest.join(', ')+'.':'')+'</span>';
+
+  // Враг
   const box=$('locEnemies'); box.innerHTML='';
   const b=document.createElement('div');
   b.className='loc-row';
@@ -289,6 +291,94 @@ function goToLocation(id){
   b.innerHTML='<span class="name">'+e.icon+' '+e.name+'</span><span class="todo" style="cursor:pointer">бой</span>';
   b.addEventListener('click',()=>startBattle(e,m.serverIdx));
   box.appendChild(b);
+
+  // Сбор ресурсов (Этап 2)
+  const resBox=$('locResources'); resBox.innerHTML='';
+  if(m.resources&&m.resources.length){
+    const btn=document.createElement('button');
+    btn.className='btn secondary';
+    btn.textContent='Собрать ресурсы: '+m.resources.map(resourceIcon).join(' ');
+    btn.onclick=()=>gatherResources(id);
+    resBox.appendChild(btn);
+  }else{
+    resBox.textContent='Ресурсы в этом регионе исчерпаны.';
+  }
+
+  // Точки интереса (Этап 2)
+  const poiBox=$('locPointsOfInterest'); poiBox.innerHTML='';
+  if(m.pointsOfInterest&&m.pointsOfInterest.length){
+    m.pointsOfInterest.forEach(poi=>{
+      const btn=document.createElement('button');
+      btn.className='btn secondary';
+      btn.style.cssText='font-size:0.7rem;padding:4px 8px;margin:2px';
+      btn.textContent='📍 '+poi;
+      btn.onclick=()=>explorePOI(id,poi);
+      poiBox.appendChild(btn);
+    });
+  }
+
+  // NPC (Этап 2)
+  const npcBox=$('locNPCs'); npcBox.innerHTML='';
+  const npcs = (m.city && typeof m.city==='object' && m.city.npc) || [];
+  npcs.forEach(npc=>{
+    const btn=document.createElement('button');
+    btn.className='btn secondary';
+    btn.style.cssText='font-size:0.7rem;padding:4px 8px;margin:2px';
+    btn.textContent='💬 '+npc.name;
+    btn.onclick=()=>talkToNPC(npc);
+    npcBox.appendChild(btn);
+  });
+}
+
+function gatherResources(locationId){
+  const m=MAP[locationId];
+  if(!m.resources||!m.resources.length){log('Здесь уже ничего нет.');return;}
+  const collected=[...m.resources];
+  m.resources=[];
+  collected.forEach(r=>{
+    STATE.resources[r]=(STATE.resources[r]||0)+1;
+    log('Собрано: '+resourceIcon(r)+' '+r,'loot');
+  });
+  addXp(collected.length*5);
+  renderHub();
+  goToLocation(locationId);
+}
+
+function explorePOI(locationId,poi){
+  const m=MAP[locationId];
+  const roll=Math.random();
+  if(roll<0.4){
+    // Находка ресурса
+    const allRes=Object.keys(RESOURCE_TYPES);
+    const res=allRes[Math.floor(Math.random()*allRes.length)];
+    STATE.resources[res]=(STATE.resources[res]||0)+1;
+    log('Точка интереса "'+poi+'": нашли '+resourceIcon(res)+' '+res+'.','loot');
+    addXp(10);
+  }else if(roll<0.7){
+    // Лор
+    const lore=[
+      'Здесь когда-то жил человек.',
+      'Остатки старой технологии.',
+      'Предупреждение о danger впереди.',
+      'Следы recientes боя.'
+    ];
+    log('Точка интереса "'+poi+'": '+lore[Math.floor(Math.random()*lore.length)]);
+  }else if(roll<0.9){
+    // Пусто
+    log('Точка интереса "'+poi+'": здесь ничего интересного.');
+  }else{
+    // Маленький бой
+    const e=ENEMIES[Math.floor(Math.random()*ENEMIES.length)];
+    log('Точка интереса "'+poi+'": встретили '+e.name+'!');
+    startBattle(e);
+  }
+  renderHub();
+  goToLocation(locationId);
+}
+
+function talkToNPC(npc){
+  log(npc.name+': "'+npc.dialogue+'"','npc');
+  renderHub();
 }
 
 /* ===== Albion UI: sidebar, mini-map, action bar ===== */
