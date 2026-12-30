@@ -136,32 +136,142 @@ function learnSkill(name){
   renderHub(); renderChar();
 }
 
-function renderShop(){
-  const s=$('shopList'); if(!s) return;
+let currentTraderCity=null;
+
+function renderTrade(){
   const gold=$('shopGoldVal'); if(gold) gold.textContent=STATE.gold;
-  s.innerHTML='';
-  ITEMS.forEach(it=>{
+  const tradersCont=$('shopTraders'); if(!tradersCont) return;
+  tradersCont.innerHTML='';
+  TRADERS.forEach(t=>{
+    const city=MAP[t.cityId];
+    const btn=document.createElement('button');
+    btn.className='btn secondary'+(currentTraderCity===t.cityId?' active':'');
+    btn.style.cssText='font-size:0.7rem;padding:4px 10px;margin:2px';
+    btn.textContent=t.name+' — '+city.name;
+    btn.onclick=()=>{currentTraderCity=t.cityId; renderTrade();};
+    tradersCont.appendChild(btn);
+  });
+
+  const buyList=$('shopBuyList'); if(!buyList) return;
+  buyList.innerHTML='';
+  const sellList=$('shopSellList'); if(!sellList) return;
+  sellList.innerHTML='';
+  const cityVal=$('shopCityVal'); if(cityVal) cityVal.textContent=currentTraderCity?MAP[currentTraderCity].name:'—';
+
+  if(!currentTraderCity){
+    buyList.textContent='Выберите торговца выше.';
+    sellList.textContent='Выберите торговца выше.';
+    return;
+  }
+
+  const t=TRADERS.find(tr=>tr.cityId===currentTraderCity);
+  const city=MAP[t.cityId];
+  const buyMod=ECONOMY_BUY_MOD[city.economicValue]||1.0;
+
+  // Список покупки у торговца
+  t.items.forEach(itemId=>{
+    const it=ITEMS.find(i=>i.id===itemId);
+    if(!it) return;
+    const price=Math.floor(it.price*t.priceMod*buyMod);
+    const owned=(it.type==='weapon'&&STATE.weapon===it.name)||(it.type==='armor'&&STATE.armor===it.name);
+    const canAfford=STATE.gold>=price;
     const d=document.createElement('div');
     d.className='inv-item';
-    const owned=(it.type==='weapon'&&STATE.weapon===it.name)||(it.type==='armor'&&STATE.armor===it.name);
-    let txt=it.name+' — '+it.desc+' (цена '+it.price+' caps)';
-    if(it.type==='consumable') txt=''+it.name+' — '+it.desc+' (цена '+it.price+' caps)';
-    d.innerHTML='<span>'+txt+'</span> '+(owned?'<span style="color:var(--ok)">куплено</span>':'<button class="btn secondary" style="font-size:0.7rem;padding:4px 8px;margin-left:10px" onclick="buyItem(\''+it.id+'\')">купить</button>');
-    s.appendChild(d);
+    d.style.marginBottom='6px';
+    d.innerHTML='<span>'+it.name+' — '+it.desc+' (<b>'+price+' caps</b>)</span> '+
+      (owned?'<span style="color:var(--ok)">уже есть</span>':
+       canAfford?'<button class="btn secondary" style="font-size:0.7rem;padding:4px 8px;margin-left:10px" onclick="buyItem(\''+itemId+'\',\''+currentTraderCity+'\')">купить</button>':
+       '<span style="color:#ff5555;font-size:0.7rem">не хватает капсул</span>');
+    buyList.appendChild(d);
   });
+
+  // Список продажи торговцу
+  const sellMod=TRADE_SELL_BACK;
+  const sellable=[];
+  if(STATE.weapon&&STATE.weapon!=='Кулаки'){
+    const base=ITEMS.find(i=>i.name===STATE.weapon);
+    sellable.push({id:'sell_weapon',name:STATE.weapon,price:base?Math.floor(base.price*sellMod):10});
+  }
+  if(STATE.armor&&STATE.armor!=='Лохмотья'){
+    const base=ITEMS.find(i=>i.name===STATE.armor);
+    sellable.push({id:'sell_armor',name:STATE.armor,price:base?Math.floor(base.price*sellMod):10});
+  }
+  if(STATE.item&&STATE.item!=='—'){
+    const base=ITEMS.find(i=>i.name===STATE.item);
+    sellable.push({id:'sell_item',name:STATE.item,price:base?Math.floor(base.price*sellMod):10});
+  }
+  Object.keys(STATE.resources||{}).forEach(r=>{
+    sellable.push({id:'sell_res_'+r,name:r+' x'+(STATE.resources[r]||0),price:Math.floor(5*sellMod)*(STATE.resources[r]||0)});
+  });
+
+  if(sellable.length===0){
+    sellList.textContent='Нет чего продать.';
+  }else{
+    sellable.forEach(it=>{
+      const d=document.createElement('div');
+      d.className='inv-item';
+      d.style.marginBottom='6px';
+      d.innerHTML='<span>'+it.name+' (<b>'+it.price+' caps</b>)</span> '+
+        '<button class="btn secondary" style="font-size:0.7rem;padding:4px 8px;margin-left:10px" onclick="sellItem(\''+it.id+'\')">продать</button>';
+      sellList.appendChild(d);
+    });
+  }
 }
 
-function buyItem(id){
-  const it=ITEMS.find(i=>i.id===id);
+function buyItem(itemId, cityId){
+  const it=ITEMS.find(i=>i.id===itemId);
   if(!it) return;
-  if(STATE.gold<it.price){log('Не хватает капсул.');return;}
+  const t=TRADERS.find(tr=>tr.cityId===cityId);
+  if(!t) return;
+  const city=MAP[cityId];
+  const buyMod=ECONOMY_BUY_MOD[city.economicValue]||1.0;
+  const price=Math.floor(it.price*t.priceMod*buyMod);
+
+  if(STATE.gold<price){log('Не хватает капсул.');return;}
   const owned=(it.type==='weapon'&&STATE.weapon===it.name)||(it.type==='armor'&&STATE.armor===it.name);
   if(owned){log('Уже куплено.');return;}
-  STATE.gold-=it.price;
-  if(it.type==='weapon'){STATE.weapon=it.name; STATE.weaponAtk=it.atk; log('Куплено оружие: '+it.name+' (+'+it.atk+' урона)','loot');}
-  else if(it.type==='armor'){STATE.armor=it.name; STATE.armorDef=it.def; log('Куплена броня: '+it.name+' (+'+it.def+' броня)','loot');}
-  else if(it.type==='consumable'){STATE.hp=Math.min(STATE.maxHp,STATE.hp+it.heal); log('Использован '+it.name+'. +'+it.heal+' HP.','heal');}
-  renderHub(); renderShop();
+  STATE.gold-=price;
+  if(it.type==='weapon'){STATE.weapon=it.name; STATE.weaponAtk=it.atk; log('Куплено у '+t.name+': '+it.name+' (+'+it.atk+' урона) за '+price+' caps','loot');}
+  else if(it.type==='armor'){STATE.armor=it.name; STATE.armorDef=it.def; log('Куплена у '+t.name+': '+it.name+' (+'+it.def+' броня) за '+price+' caps','loot');}
+  else if(it.type==='consumable'){STATE.hp=Math.min(STATE.maxHp,STATE.hp+it.heal); log('Куплен и использован '+it.name+' за '+price+' caps. +'+it.heal+' HP.','heal');}
+  renderHub(); renderTrade();
+}
+
+function sellItem(itemId){
+  if(!currentTraderCity){log('Торговец не выбран.');return;}
+  const t=TRADERS.find(tr=>tr.cityId===currentTraderCity);
+  const sellMod=TRADE_SELL_BACK;
+
+  if(itemId==='sell_weapon'){
+    if(!STATE.weapon||STATE.weapon==='Кулаки'){log('Нет оружия для продажи.');return;}
+    const base=ITEMS.find(i=>i.name===STATE.weapon);
+    const price=Math.floor((base?base.price:10)*sellMod);
+    STATE.gold+=price;
+    log('Продано '+t.name+': '+STATE.weapon+' за '+price+' caps','loot');
+    STATE.weapon='Кулаки'; STATE.weaponAtk=0;
+  }else if(itemId==='sell_armor'){
+    if(!STATE.armor||STATE.armor==='Лохмотья'){log('Нет брони для продажи.');return;}
+    const base=ITEMS.find(i=>i.name===STATE.armor);
+    const price=Math.floor((base?base.price:10)*sellMod);
+    STATE.gold+=price;
+    log('Продано '+t.name+': '+STATE.armor+' за '+price+' caps','loot');
+    STATE.armor='Лохмотья'; STATE.armorDef=0;
+  }else if(itemId==='sell_item'){
+    if(!STATE.item||STATE.item==='—'){log('Нет предмета для продажи.');return;}
+    const base=ITEMS.find(i=>i.name===STATE.item);
+    const price=Math.floor((base?base.price:10)*sellMod);
+    STATE.gold+=price;
+    log('Продано '+t.name+': '+STATE.item+' за '+price+' caps','loot');
+    STATE.item='—'; STATE.itemBonus=0;
+  }else if(itemId.startsWith('sell_res_')){
+    const res=itemId.replace('sell_res_','');
+    if(!STATE.resources[res]||STATE.resources[res]<=0){log('Нет ресурса для продажи.');return;}
+    const price=Math.floor(5*sellMod)*(STATE.resources[res]||0);
+    STATE.gold+=price;
+    log('Продано '+t.name+': '+res+' x'+(STATE.resources[res]||0)+' за '+price+' caps','loot');
+    delete STATE.resources[res];
+  }
+  renderHub(); renderTrade();
 }
 
 function questProgress(q){

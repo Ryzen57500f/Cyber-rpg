@@ -6,7 +6,7 @@
 const assert = require('assert');
 
 // data.js экспортирует данные через module.exports (в браузере module не определен — код не выполнится)
-const { STATE, SERVERS, ENEMIES, MAP_POS, MAP, SKILLS, ITEMS, QUESTS, RESOURCE_ICONS, RESOURCE_TYPES, CRAFTING_RECIPES } = require('../js/data.js');
+const { STATE, SERVERS, ENEMIES, MAP_POS, MAP, SKILLS, ITEMS, QUESTS, RESOURCE_ICONS, RESOURCE_TYPES, CRAFTING_RECIPES, TRADERS, ECONOMY_BUY_MOD, TRADE_SELL_BACK } = require('../js/data.js');
 
 let passed = 0;
 function ok(name, fn) {
@@ -150,6 +150,35 @@ ok('Все рецепты крафта имеют корректные поля 
       assert.ok(amount >= 1, `рецепт ${recipe.id}: количество ${r} должно быть >= 1`);
     }
   }
+});
+
+// 13. TRADERS — у каждого торговца корректные поля
+ok('Торговцы имеют корректные поля и существующие города', () => {
+  for (const t of TRADERS) {
+    assert.ok(['cityId','name','items','priceMod'].every(f => f in t), `торговец ${t.name || '?'} неполный`);
+    assert.ok(t.cityId in MAP, `торговец ${t.name}: город "${t.cityId}" не найден в MAP`);
+    assert.ok(typeof t.priceMod === 'number' && t.priceMod > 0, `торговец ${t.name}: priceMod должен быть > 0`);
+    for (const itemId of t.items) {
+      assert.ok(ITEMS.some(i => i.id === itemId), `торговец ${t.name}: предмет "${itemId}" не найден в ITEMS`);
+    }
+  }
+});
+
+// 14. ECONOMY_BUY_MOD — покрывает все типы экономики из MAP
+ok('ECONOMY_BUY_MOD покрывает все типы экономики из MAP', () => {
+  const econValues = new Set();
+  for (const m of Object.values(MAP)) {
+    if (m.economicValue) econValues.add(m.economicValue);
+  }
+  for (const v of econValues) {
+    assert.ok(v in ECONOMY_BUY_MOD, `экономика "${v}" не имеет модификатора в ECONOMY_BUY_MOD`);
+    assert.ok(ECONOMY_BUY_MOD[v] > 0, `экономика "${v}": модификатор должен быть > 0`);
+  }
+});
+
+// 15. TRADE_SELL_BACK — доля от цены при выкупе
+ok('TRADE_SELL_BACK в диапазоне 0-1', () => {
+  assert.ok(TRADE_SELL_BACK >= 0 && TRADE_SELL_BACK <= 1, 'TRADE_SELL_BACK должен быть между 0 и 1');
 });
 
 console.log(`\n${passed} тестов пройдено.`);

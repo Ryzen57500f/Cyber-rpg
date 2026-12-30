@@ -377,6 +377,15 @@ function explorePOI(locationId,poi){
 }
 
 function talkToNPC(npc){
+  // Если NPC — торговец, открываем торг с его городом
+  const trader=TRADERS.find(t=>t.name===npc.name);
+  if(trader){
+    currentTraderCity=trader.cityId;
+    $('location').classList.remove('active');
+    $('shop').classList.add('active');
+    renderTrade();
+    return;
+  }
   log(npc.name+': "'+npc.dialogue+'"','npc');
   renderHub();
 }

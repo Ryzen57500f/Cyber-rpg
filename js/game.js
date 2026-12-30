@@ -74,7 +74,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(btnShop) btnShop.addEventListener('click',()=>{
     $('hub').classList.remove('active');
     $('shop').classList.add('active');
-    renderShop();
+    currentTraderCity=null;
+    renderTrade();
   });
   const btnInventory=$('btnInventory');
   if(btnInventory) btnInventory.addEventListener('click',()=>{

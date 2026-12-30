@@ -125,7 +125,27 @@ const CRAFTING_RECIPES=[
   {id:'craft_gloves',name:'Усиленные перчатки',type:'weapon',atk:12,result:'gloves',cost:{'металл':3,'чипы':2},desc:'Урон +12'}
 ];
 
+/* Торговцы по городам (Этап 3.1) — фиксированный ассортимент и модификатор цены */
+const TRADERS=[
+  {cityId:'downtown', name:'Торговец', items:['cable','blade','jacket','injector'], priceMod:1.0},
+  {cityId:'black_zone', name:'Дилер', items:['blade','gloves','vest','injector'], priceMod:1.4},
+  {cityId:'power_plant', name:'Инженер', items:['cable','jacket','injector'], priceMod:0.9},
+  {cityId:'data_hub', name:'Учёный', items:['injector','cable'], priceMod:1.1}
+];
+
+/* Модификатор цены покупки у торговца по экономике города */
+const ECONOMY_BUY_MOD={
+  'низкая':1.3,
+  'средняя':1.0,
+  'высокая':0.9,
+  'очень высокая':0.8,
+  'критическая':1.5
+};
+
+/* Доля от цены, которую торговец платит при выкупе у игрока */
+const TRADE_SELL_BACK=0.5;
+
 /* Экспорт данных для Node-тестов (в браузере module не определен — код не выполнится) */
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { STATE, SERVERS, ENEMIES, MAP_POS, MAP, SKILLS, ITEMS, QUESTS, RESOURCE_ICONS, RESOURCE_TYPES, CRAFTING_RECIPES };
+  module.exports = { STATE, SERVERS, ENEMIES, MAP_POS, MAP, SKILLS, ITEMS, QUESTS, RESOURCE_ICONS, RESOURCE_TYPES, CRAFTING_RECIPES, TRADERS, ECONOMY_BUY_MOD, TRADE_SELL_BACK };
 }

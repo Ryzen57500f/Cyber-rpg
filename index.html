@@ -159,9 +159,20 @@
 
     <div class="screen" id="shop">
       <div class="panel">
-        <h2 id="shopTitle"><i class="ic bag"></i>Магазин</h2>
+        <h2 id="shopTitle"><i class="ic bag"></i>Торговля</h2>
         <div id="shopGold">Капсулы: <span id="shopGoldVal">0</span></div>
-        <div id="shopList"></div>
+        <div id="shopCity" style="margin:8px 0;font-size:0.85rem;color:var(--muted);">Город: <span id="shopCityVal">—</span></div>
+        <div id="shopTraders" style="margin:8px 0;"></div>
+        <div style="display:flex;gap:10px;margin-top:10px;">
+          <div style="flex:1;">
+            <h3 style="font-size:0.85rem;margin-bottom:6px;color:#ffd36b;">У торговца</h3>
+            <div id="shopBuyList"></div>
+          </div>
+          <div style="flex:1;">
+            <h3 style="font-size:0.85rem;margin-bottom:6px;color:#ffd36b;">Продать торговцу</h3>
+            <div id="shopSellList"></div>
+          </div>
+        </div>
       </div>
       <div class="center">
         <button class="btn secondary" id="btnShopToHub">На базу</button>
