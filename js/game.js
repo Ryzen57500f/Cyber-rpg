@@ -2,7 +2,7 @@
 
 /* ---- WebSocket клиент (Этап 6, подэтап 2) ---- */
 // URL сервера — замените на адрес вашего Render/Railway/Koyeb после деплоя
-const WS_URL = 'ws://localhost:3000/ws';
+const WS_URL = 'wss://cyber-rpg-server.onrender.com/ws';
 let gameSocket = null;
 let wsPlayerId = null;
 let wsUsername = null;
