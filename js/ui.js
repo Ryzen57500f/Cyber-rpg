@@ -31,6 +31,12 @@ function renderHub(){
   $('invWeapon').textContent=STATE.weapon+(STATE.weaponAtk?' (+'+STATE.weaponAtk+' урона)':'');
   $('invArmor').textContent=STATE.armor+(STATE.armorDef?' (+'+STATE.armorDef+' броня)':'');
   $('invItem').textContent=STATE.item+(STATE.itemBonus?' (+'+STATE.itemBonus+')':'');
+  $('invHead').textContent=STATE.head+(STATE.headDef?' (+'+STATE.headDef+' броня)':'');
+  $('invBody').textContent=STATE.body+(STATE.bodyDef?' (+'+STATE.bodyDef+' броня)':'');
+  $('invHands').textContent=STATE.hands+(STATE.handsAtk?' (+'+STATE.handsAtk+' урона)':'');
+  $('invFeet').textContent=STATE.feet+(STATE.feetDef?' (+'+STATE.feetDef+' броня)':'');
+  $('invMainItem').textContent=STATE.mainItem+(STATE.mainBonus?' (+'+STATE.mainBonus+')':'');
+  $('invExtraItem').textContent=STATE.extraItem+(STATE.extraBonus?' (+'+STATE.extraBonus+')':'');
   $('dayTag').textContent='День '+STATE.day;
   const s=$('serversView'); s.innerHTML='';
   SERVERS.forEach((n,i)=>{
@@ -115,6 +121,20 @@ function renderChar(){
     d.innerHTML='<span>'+txt+'</span> '+(maxed?'': '<button class="btn secondary" style="font-size:0.7rem;padding:4px 8px;margin-left:10px" onclick="learnSkill(\''+skl.name+'\')">изучить</button>');
     sk.appendChild(d);
   });
+
+  // Экипировка на экране персонажа
+  const eq=document.createElement('div');
+  eq.className='stat';
+  eq.innerHTML='<span class="label">Экипировка</span>';
+  s.appendChild(eq);
+  [['Оружие','weapon',STATE.weaponAtk,' урона'],['Броня','armor',STATE.armorDef,' броня'],['Голова','head',STATE.headDef,' броня'],['Корпус','body',STATE.bodyDef,' броня'],['Руки','hands',STATE.handsAtk,' урона'],['Ноги','feet',STATE.feetDef,' броня'],['Основной','mainItem',STATE.mainBonus,''],['Доп. предмет','extraItem',STATE.extraBonus,'']].forEach(([label,key,bonus,suffix])=>{
+    const ed=document.createElement('div');
+    ed.className='inv-item';
+    ed.style.fontSize='0.75rem';
+    ed.style.marginTop='4px';
+    ed.innerHTML='<span>'+label+':</span> <b>'+STATE[key]+'</b>'+(bonus?' ('+bonus+suffix+')':'');
+    s.appendChild(ed);
+  });
 }
 
 function improveStat(key){
@@ -173,7 +193,7 @@ function renderTrade(){
     const it=ITEMS.find(i=>i.id===itemId);
     if(!it) return;
     const price=Math.floor(it.price*t.priceMod*buyMod);
-    const owned=(it.type==='weapon'&&STATE.weapon===it.name)||(it.type==='armor'&&STATE.armor===it.name);
+    const owned=(it.type==='weapon'&&STATE.weapon===it.name)||(it.type==='armor'&&STATE.armor===it.name)||(it.type==='head'&&STATE.head===it.name)||(it.type==='body'&&STATE.body===it.name)||(it.type==='hands'&&STATE.hands===it.name)||(it.type==='feet'&&STATE.feet===it.name)||(it.type==='mainItem'&&STATE.mainItem===it.name)||(it.type==='extraItem'&&STATE.extraItem===it.name);
     const canAfford=STATE.gold>=price;
     const d=document.createElement('div');
     d.className='inv-item';
@@ -199,6 +219,30 @@ function renderTrade(){
   if(STATE.item&&STATE.item!=='—'){
     const base=ITEMS.find(i=>i.name===STATE.item);
     sellable.push({id:'sell_item',name:STATE.item,price:base?Math.floor(base.price*sellMod):10});
+  }
+  if(STATE.head&&STATE.head!=='—'){
+    const base=ITEMS.find(i=>i.name===STATE.head);
+    sellable.push({id:'sell_head',name:STATE.head,price:base?Math.floor(base.price*sellMod):10});
+  }
+  if(STATE.body&&STATE.body!=='—'){
+    const base=ITEMS.find(i=>i.name===STATE.body);
+    sellable.push({id:'sell_body',name:STATE.body,price:base?Math.floor(base.price*sellMod):10});
+  }
+  if(STATE.hands&&STATE.hands!=='—'){
+    const base=ITEMS.find(i=>i.name===STATE.hands);
+    sellable.push({id:'sell_hands',name:STATE.hands,price:base?Math.floor(base.price*sellMod):10});
+  }
+  if(STATE.feet&&STATE.feet!=='—'){
+    const base=ITEMS.find(i=>i.name===STATE.feet);
+    sellable.push({id:'sell_feet',name:STATE.feet,price:base?Math.floor(base.price*sellMod):10});
+  }
+  if(STATE.mainItem&&STATE.mainItem!=='—'){
+    const base=ITEMS.find(i=>i.name===STATE.mainItem);
+    sellable.push({id:'sell_mainItem',name:STATE.mainItem,price:base?Math.floor(base.price*sellMod):10});
+  }
+  if(STATE.extraItem&&STATE.extraItem!=='—'){
+    const base=ITEMS.find(i=>i.name===STATE.extraItem);
+    sellable.push({id:'sell_extraItem',name:STATE.extraItem,price:base?Math.floor(base.price*sellMod):10});
   }
   Object.keys(STATE.resources||{}).forEach(r=>{
     sellable.push({id:'sell_res_'+r,name:r+' x'+(STATE.resources[r]||0),price:Math.floor(5*sellMod)*(STATE.resources[r]||0)});
@@ -233,6 +277,12 @@ function buyItem(itemId, cityId){
   STATE.gold-=price;
   if(it.type==='weapon'){STATE.weapon=it.name; STATE.weaponAtk=it.atk; log('Куплено у '+t.name+': '+it.name+' (+'+it.atk+' урона) за '+price+' caps','loot');}
   else if(it.type==='armor'){STATE.armor=it.name; STATE.armorDef=it.def; log('Куплена у '+t.name+': '+it.name+' (+'+it.def+' броня) за '+price+' caps','loot');}
+  else if(it.type==='head'){STATE.head=it.name; STATE.headDef=it.def; log('Надето на голову у '+t.name+': '+it.name+' (+'+it.def+' броня) за '+price+' caps','loot');}
+  else if(it.type==='body'){STATE.body=it.name; STATE.bodyDef=it.def; log('Надето на корпус у '+t.name+': '+it.name+' (+'+it.def+' броня) за '+price+' caps','loot');}
+  else if(it.type==='hands'){STATE.hands=it.name; STATE.handsAtk=it.atk; log('Надето на руки у '+t.name+': '+it.name+' (+'+it.atk+' урона) за '+price+' caps','loot');}
+  else if(it.type==='feet'){STATE.feet=it.name; STATE.feetDef=it.def; log('Надето на ноги у '+t.name+': '+it.name+' (+'+it.def+' броня) за '+price+' caps','loot');}
+  else if(it.type==='mainItem'){STATE.mainItem=it.name; STATE.mainBonus=it.bonus; log('Основной предмет у '+t.name+': '+it.name+' (+'+it.bonus+') за '+price+' caps','loot');}
+  else if(it.type==='extraItem'){STATE.extraItem=it.name; STATE.extraBonus=it.bonus; log('Доп. предмет у '+t.name+': '+it.name+' (+'+it.bonus+') за '+price+' caps','loot');}
   else if(it.type==='consumable'){STATE.hp=Math.min(STATE.maxHp,STATE.hp+it.heal); log('Куплен и использован '+it.name+' за '+price+' caps. +'+it.heal+' HP.','heal');}
   renderHub(); renderTrade();
 }
@@ -263,6 +313,48 @@ function sellItem(itemId){
     STATE.gold+=price;
     log('Продано '+t.name+': '+STATE.item+' за '+price+' caps','loot');
     STATE.item='—'; STATE.itemBonus=0;
+  }else if(itemId==='sell_head'){
+    if(!STATE.head||STATE.head==='—'){log('Нет предмета на голове для продажи.');return;}
+    const base=ITEMS.find(i=>i.name===STATE.head);
+    const price=Math.floor((base?base.price:10)*sellMod);
+    STATE.gold+=price;
+    log('Продано '+t.name+': '+STATE.head+' за '+price+' caps','loot');
+    STATE.head='—'; STATE.headDef=0;
+  }else if(itemId==='sell_body'){
+    if(!STATE.body||STATE.body==='—'){log('Нет предмета на корпусе для продажи.');return;}
+    const base=ITEMS.find(i=>i.name===STATE.body);
+    const price=Math.floor((base?base.price:10)*sellMod);
+    STATE.gold+=price;
+    log('Продано '+t.name+': '+STATE.body+' за '+price+' caps','loot');
+    STATE.body='—'; STATE.bodyDef=0;
+  }else if(itemId==='sell_hands'){
+    if(!STATE.hands||STATE.hands==='—'){log('Нет предмета на руках для продажи.');return;}
+    const base=ITEMS.find(i=>i.name===STATE.hands);
+    const price=Math.floor((base?base.price:10)*sellMod);
+    STATE.gold+=price;
+    log('Продано '+t.name+': '+STATE.hands+' за '+price+' caps','loot');
+    STATE.hands='—'; STATE.handsAtk=0;
+  }else if(itemId==='sell_feet'){
+    if(!STATE.feet||STATE.feet==='—'){log('Нет предмета на ногах для продажи.');return;}
+    const base=ITEMS.find(i=>i.name===STATE.feet);
+    const price=Math.floor((base?base.price:10)*sellMod);
+    STATE.gold+=price;
+    log('Продано '+t.name+': '+STATE.feet+' за '+price+' caps','loot');
+    STATE.feet='—'; STATE.feetDef=0;
+  }else if(itemId==='sell_mainItem'){
+    if(!STATE.mainItem||STATE.mainItem==='—'){log('Нет основного предмета для продажи.');return;}
+    const base=ITEMS.find(i=>i.name===STATE.mainItem);
+    const price=Math.floor((base?base.price:10)*sellMod);
+    STATE.gold+=price;
+    log('Продано '+t.name+': '+STATE.mainItem+' за '+price+' caps','loot');
+    STATE.mainItem='—'; STATE.mainBonus=0;
+  }else if(itemId==='sell_extraItem'){
+    if(!STATE.extraItem||STATE.extraItem==='—'){log('Нет доп. предмета для продажи.');return;}
+    const base=ITEMS.find(i=>i.name===STATE.extraItem);
+    const price=Math.floor((base?base.price:10)*sellMod);
+    STATE.gold+=price;
+    log('Продано '+t.name+': '+STATE.extraItem+' за '+price+' caps','loot');
+    STATE.extraItem='—'; STATE.extraBonus=0;
   }else if(itemId.startsWith('sell_res_')){
     const res=itemId.replace('sell_res_','');
     if(!STATE.resources[res]||STATE.resources[res]<=0){log('Нет ресурса для продажи.');return;}

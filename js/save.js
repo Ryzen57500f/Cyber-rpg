@@ -17,6 +17,8 @@ function newGame(){
     name:$('#heroName')?$('#heroName').value||'Разрушитель':'Разрушитель',
     hp:100,maxHp:100,atk:10,def:0,lvl:1,xp:0,needXp:30,
     weapon:'Кулаки',weaponAtk:0,armor:'Лохмотья',armorDef:0,item:'—',itemBonus:0,
+    head:'—',headDef:0,body:'—',bodyDef:0,hands:'—',handsAtk:0,feet:'—',feetDef:0,
+    mainItem:'—',mainBonus:0,extraItem:'—',extraBonus:0,
     servers:[false,false,false,false,false],day:1,log:[],enemy:null,defend:false,
     skillCooldowns:{},evadeNext:false,kills:0,visitedLocations:{slums:true},questsCompleted:[]
   });

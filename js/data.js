@@ -5,6 +5,13 @@ const STATE={
   weapon:'Кулаки', weaponAtk:0,
   armor:'Лохмотья', armorDef:0,
   item:'—', itemBonus:0,
+  /* Расширенная экипировка (Этап 4.1) */
+  head:'—', headDef:0,
+  body:'—', bodyDef:0,
+  hands:'—', handsAtk:0,
+  feet:'—', feetDef:0,
+  mainItem:'—', mainBonus:0,
+  extraItem:'—', extraBonus:0,
   servers:[false,false,false,false,false],
   day:1, log:[], enemy:null, defend:false, currentLocation:'slums',
   str:5, agi:5, int:5, vit:5, statPoints:0, skillPoints:0, skills:[],
@@ -100,7 +107,25 @@ const ITEMS=[
   {id:'rags',name:'Лохмотья',type:'armor',def:0,price:0,desc:'Броня 0'},
   {id:'jacket',name:'Кожаная куртка',type:'armor',def:3,price:40,desc:'Броня +3'},
   {id:'vest',name:'Кибержилет',type:'armor',def:7,price:80,desc:'Броня +7'},
-  {id:'injector',name:'Инъектор HP',type:'consumable',heal:40,price:25,desc:'Восстановить 40 HP'}
+  {id:'injector',name:'Инъектор HP',type:'consumable',heal:40,price:25,desc:'Восстановить 40 HP'},
+  /* Голова (Этап 4.1) */
+  {id:'cyber_helm',name:'Кибершлем',type:'head',def:2,price:50,desc:'Броня +2'},
+  {id:'neuro_helm',name:'Нейрошлем',type:'head',def:4,price:120,desc:'Броня +4'},
+  /* Корпус (Этап 4.1) */
+  {id:'heavy_armor',name:'Тяжелая броня',type:'body',def:10,price:150,desc:'Броня +10'},
+  {id:'shadow_cloak',name:'Плащ теней',type:'body',def:5,price:100,desc:'Броня +5'},
+  /* Руки (Этап 4.1) */
+  {id:'cyber_hands',name:'Бионические руки',type:'hands',atk:6,price:90,desc:'Урон +6'},
+  {id:'hacker_hands',name:'Взломщики',type:'hands',atk:4,price:70,desc:'Урон +4'},
+  /* Ноги (Этап 4.1) */
+  {id:'cyber_legs',name:'Киберноги',type:'feet',def:3,price:80,desc:'Броня +3'},
+  {id:'runner_boots',name:'Ботинки бегуна',type:'feet',def:1,price:60,desc:'Броня +1'},
+  /* Основной предмет (Этап 4.1) */
+  {id:'neuro_chip',name:'Нейрочип',type:'mainItem',bonus:5,price:100,desc:'Бонус +5'},
+  {id:'data_port',name:'Дата-порт',type:'mainItem',bonus:3,price:70,desc:'Бонус +3'},
+  /* Дополнительный предмет (Этап 4.1) */
+  {id:'energy_cell',name:'Энергетический элемент',type:'extraItem',bonus:4,price:60,desc:'Бонус +4'},
+  {id:'radio',name:'Рация',type:'extraItem',bonus:2,price:40,desc:'Бонус +2'}
 ];
 
 const QUESTS=[
