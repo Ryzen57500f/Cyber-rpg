@@ -88,11 +88,12 @@ function drawMap(){
     const nodeRadius = isCity ? 16 : 13;
     mapCtx.beginPath();
     mapCtx.arc(p.x,p.y,nodeRadius,0,Math.PI*2);
+    // обводка по уровню опасности для не-текущих и не-соединённых узлов
     if(isCur){mapCtx.fillStyle=varSafe('--accent');mapCtx.strokeStyle='#fff';mapCtx.lineWidth=3;}
     else if(isConn && isCity){mapCtx.fillStyle='#6a4a2e';mapCtx.strokeStyle='#ffd36b';mapCtx.lineWidth=2.5;}
-    else if(isConn){mapCtx.fillStyle='#5a4026';mapCtx.strokeStyle=varSafe('--accent');mapCtx.lineWidth=2;}
-    else if(isCity){mapCtx.fillStyle='#3a2a2a';mapCtx.strokeStyle='#d4a373';mapCtx.lineWidth=2;}
-    else{mapCtx.fillStyle='#2a1d10';mapCtx.strokeStyle='#8a7048';mapCtx.lineWidth=1.5;}
+    else if(isConn){mapCtx.fillStyle='#5a4026';mapCtx.strokeStyle=tierColor(m.tier);mapCtx.lineWidth=2;}
+    else if(isCity){mapCtx.fillStyle='#3a2a2a';mapCtx.strokeStyle=tierColor(m.tier);mapCtx.lineWidth=2;}
+    else{mapCtx.fillStyle='#2a1d10';mapCtx.strokeStyle=tierColor(m.tier);mapCtx.lineWidth=1.5;}
     mapCtx.fill();
     mapCtx.stroke();
 
@@ -110,10 +111,21 @@ function drawMap(){
     mapCtx.textBaseline='middle';
     mapCtx.fillText(zoneEmoji(id),p.x,p.y+1);
 
+    // tier badge (уровень опасности)
+    mapCtx.fillStyle='#fff';
+    mapCtx.font='bold 9px sans-serif';
+    mapCtx.fillText(m.tier,p.x,p.y-14);
+
     // label under node
     mapCtx.fillStyle=isCur?'#ffd36b':(isConn?'#fff1c8':'#d6c49a');
     mapCtx.font='bold 11px sans-serif';
     mapCtx.fillText(m.name,p.x,p.y+24);
+
+    // resource icons above name
+    if(m.resources&&m.resources.length){
+      mapCtx.font='10px sans-serif';
+      mapCtx.fillText(m.resources.map(resourceIcon).join(' '),p.x,p.y+38);
+    }
   });
 
   // player position dot at current location
@@ -135,13 +147,40 @@ function drawMap(){
     const hpos=MAP_POS[mapHoverZone];
     const p=worldToScreen(hpos.x,hpos.y);
     const destroyed = (m.serverIdx!==undefined && STATE.servers[m.serverIdx]===true);
+    const isCur = mapHoverZone===STATE.currentLocation;
+    const isConn = conn.has(mapHoverZone);
+    const cityHtml = m.city ? (typeof m.city==='object' ? '<b>Город:</b> '+m.city.name+' ('+m.city.type+')<br>' : '<b>Поселение</b><br>') : '';
+    const resHtml = m.resources&&m.resources.length ? '<b>Ресурсы:</b> '+m.resources.map(resourceIcon).join(' ')+'<br>' : '';
+    const poiHtml = m.pointsOfInterest&&m.pointsOfInterest.length ? '<b>Точки интереса:</b> '+m.pointsOfInterest.join(', ')+'<br>' : '';
+    const accessHtml = isCur ? '<span style="color:#0aff88">Текущее положение</span>' : (isConn ? '<span style="color:#ffd36b">Доступен для перехода</span>' : '<span style="color:#8a7048">Недоступен</span>');
     mapTooltip.style.left=(p.x+18)+'px';
     mapTooltip.style.top=(p.y-10)+'px';
     mapTooltip.style.display='block';
-    mapTooltip.innerHTML='<span class="name">'+m.name+'</span>'+(destroyed?'<span style="color:var(--accent2)"> — сервер уничтожен</span>':'')+'<span style="font-size:0.75rem;color:var(--muted);display:block;margin-top:2px">'+m.desc+'</span>';
+    mapTooltip.style.minWidth='180px';
+    mapTooltip.innerHTML=
+      '<div style="font-weight:bold">'+m.name+'</div>'+
+      (destroyed?'<span style="color:var(--accent2)">● Сервер уничтожен</span><br>':'')+
+      '<span style="font-size:0.75rem;color:var(--muted);display:block">Уровень опасности: <span style="color:'+tierColor(m.tier)+'">'+m.tier+'</span>. Экономика: '+m.economicValue+'. '+m.desc+'</span>'+
+      cityHtml+resHtml+poiHtml+
+      '<span style="font-size:0.7rem;display:block;margin-top:4px">'+accessHtml+'</span>';
   }else{
     mapTooltip.style.display='none';
   }
+}
+
+/* ---- Цвета уровня опасности (Этап 1.5) ---- */
+function tierColor(tier){
+  const colors={1:'#0aff88',2:'#ffd36b',3:'#ffa726',4:'#ef5350',5:'#b71c1c'};
+  return colors[tier]||'#d6c49a';
+}
+
+function resourceIcon(resource){
+  const icons={
+    'металлолом':'🔩','металл':'🔩','электроника':'🔧','компоненты':'⚙️',
+    'топливо':'⛽','данные':'💾','чипы':'🟦','шифры':'🔐','оружие':'🔪','броня':'🛡️',
+    'биоматериал':'🧬','артефакты':'💎'
+  };
+  return icons[resource]||'•';
 }
 
 function varSafe(name){
@@ -344,10 +383,18 @@ function drawMiniMap(){
     miniMapCtx.beginPath();
     miniMapCtx.arc(p.x,p.y,4.5,0,Math.PI*2);
     if(isCur){miniMapCtx.fillStyle='#ffd36b';miniMapCtx.strokeStyle='#fff';miniMapCtx.lineWidth=2;}
-    else if(isConn){miniMapCtx.fillStyle='#5a4026';miniMapCtx.strokeStyle='#ffd36b';miniMapCtx.lineWidth=1.5;}
-    else{miniMapCtx.fillStyle='#2a1d10';miniMapCtx.strokeStyle='#8a7048';miniMapCtx.lineWidth=1;}
+    else if(isConn){miniMapCtx.fillStyle=tierColor(m.tier);miniMapCtx.strokeStyle='#ffd36b';miniMapCtx.lineWidth=1.5;}
+    else{miniMapCtx.fillStyle=tierColor(m.tier);miniMapCtx.strokeStyle='#8a7048';miniMapCtx.lineWidth=1;}
     miniMapCtx.fill();
     miniMapCtx.stroke();
+
+    // город на мини-карте — точка в центре узла
+    if(isCity){
+      miniMapCtx.fillStyle='#fff';
+      miniMapCtx.beginPath();
+      miniMapCtx.arc(p.x,p.y,1.5,0,Math.PI*2);
+      miniMapCtx.fill();
+    }
 
     if(destroyed){
       miniMapCtx.fillStyle=varSafe('--accent2');
