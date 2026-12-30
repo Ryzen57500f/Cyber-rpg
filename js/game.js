@@ -1,5 +1,92 @@
 /* ===== Cyber-RPG: game logic (data in js/data.js) ===== */
 
+/* ---- WebSocket клиент (Этап 6, подэтап 2) ---- */
+// URL сервера — замените на адрес вашего Render/Railway/Koyeb после деплоя
+const WS_URL = 'ws://localhost:3000/ws';
+let gameSocket = null;
+let wsPlayerId = null;
+let wsUsername = null;
+let wsAuthOk = false;
+
+function connectWebSocket(){
+  if(!window.WebSocket){ console.warn('WebSocket не поддерживается браузером.'); return; }
+  try{
+    gameSocket = new WebSocket(WS_URL);
+    gameSocket.onopen = ()=>{
+      console.log('WebSocket соединение открыто.');
+      const sb = getSupabase ? getSupabase() : null;
+      if(sb){
+        sb.auth.getUser().then(({data:{user},error})=>{
+          if(user && !error){
+            wsPlayerId = user.id;
+            wsUsername = user.user_metadata && user.user_metadata.full_name ? user.user_metadata.full_name : (user.email || 'Игрок');
+            wsAuthOk = true;
+            gameSocket.send(JSON.stringify({type:'auth', playerId: wsPlayerId, username: wsUsername, token: sb.session?.access_token || ''}));
+          }else{
+            wsPlayerId = 'anon_' + Math.random().toString(36).slice(2,8);
+            wsUsername = 'Игрок';
+            wsAuthOk = false;
+            gameSocket.send(JSON.stringify({type:'auth', playerId: wsPlayerId, username: wsUsername, token: ''}));
+          }
+        }).catch(()=>{
+          wsPlayerId = 'anon_' + Math.random().toString(36).slice(2,8);
+          wsUsername = 'Игрок';
+          wsAuthOk = false;
+          gameSocket.send(JSON.stringify({type:'auth', playerId: wsPlayerId, username: wsUsername, token: ''}));
+        });
+      }else{
+        wsPlayerId = 'anon_' + Math.random().toString(36).slice(2,8);
+        wsUsername = 'Игрок';
+        wsAuthOk = false;
+        gameSocket.send(JSON.stringify({type:'auth', playerId: wsPlayerId, username: wsUsername, token: ''}));
+      }
+    };
+    gameSocket.onmessage = (event)=>{
+      let msg;
+      try{ msg = JSON.parse(event.data); }catch(e){ return; }
+      handleServerMessage(msg);
+    };
+    gameSocket.onclose = ()=>{
+      console.log('WebSocket соединение закрыто. Бой работает в локальном режиме.');
+      gameSocket = null;
+    };
+    gameSocket.onerror = (e)=>{
+      console.warn('WebSocket ошибка:', e);
+    };
+  }catch(e){
+    console.warn('Не удалось открыть WebSocket:', e.message);
+  }
+}
+
+function sendGameAction(msg){
+  if(gameSocket && gameSocket.readyState === WebSocket.OPEN){
+    gameSocket.send(JSON.stringify(msg));
+    return true;
+  }
+  return false;
+}
+
+function handleServerMessage(msg){
+  switch(msg.type){
+    case 'auth_ok':
+      wsPlayerId = msg.playerId;
+      wsUsername = msg.username;
+      wsAuthOk = msg.auth !== false;
+      console.log('WS авторизация:', msg.username);
+      break;
+    case 'battle_started':
+      startBattleFromServer(msg);
+      break;
+    case 'battle_state':
+      renderBattleFromServer(msg);
+      break;
+    case 'error':
+      log('Ошибка сервера: ' + msg.message);
+      break;
+    default:
+  }
+}
+
 /* ---- Audio ---- */
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 function beep(type){
@@ -118,4 +205,5 @@ document.addEventListener('DOMContentLoaded',()=>{
   });
   renderHUD();
   $('actionBar').style.display='none';
+  connectWebSocket();
 });

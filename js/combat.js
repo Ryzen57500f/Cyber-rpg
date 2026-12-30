@@ -13,7 +13,25 @@ function startPvPBattle(){
 
 /* ===== Начало боя PvE ===== */
 function startBattle(enemy,serverIdx){
-  // Пассивный имплант: Энергетический стабилизатор +20 макс. HP
+  // Если подключён серверный WebSocket — начинаем бой на сервере
+  if(typeof sendGameAction!=='undefined' && gameSocket && gameSocket.readyState===WebSocket.OPEN && wsAuthOk){
+    const enemyIdx = ENEMIES.findIndex(e=>e.name===enemy.name);
+    sendGameAction({
+      type:'start_battle',
+      enemyIndex: enemyIdx>=0?enemyIdx:0,
+      playerState:{
+        name:STATE.name,hp:STATE.hp,maxHp:STATE.maxHp,atk:STATE.atk,def:STATE.def,agi:STATE.agi,
+        weaponAtk:STATE.weaponAtk,armorDef:STATE.armorDef,
+        implant1:STATE.implant1,implant2:STATE.implant2,implant3:STATE.implant3,
+        skills:STATE.skills,skillCooldowns:STATE.skillCooldowns
+      }
+    });
+    $('location').classList.remove('active');
+    $('battle').classList.add('active');
+    battleLog('Встречен: '+enemy.name+'. (серверный бой)');
+    return;
+  }
+  // Локальный бой (без сервера)
   const hasStab = STATE.implant1==='Энергетический стабилизатор' || STATE.implant2==='Энергетический стабилизатор' || STATE.implant3==='Энергетический стабилизатор';
   const stabBonus = hasStab ? 20 : 0;
   STATE.maxHp += stabBonus;
@@ -24,6 +42,57 @@ function startBattle(enemy,serverIdx){
   $('battle').classList.add('active');
   renderBattle();
   battleLog('Встречен: '+enemy.name+'.');
+}
+
+/* ===== Бой от сервера: начало ===== */
+function startBattleFromServer(msg){
+  $('location').classList.remove('active');
+  $('battle').classList.add('active');
+  STATE.enemy={name:msg.enemy.name,icon:msg.enemy.icon,hp:msg.enemy.hp,maxHp:msg.enemy.maxHp,_srv:null};
+  STATE.hp=msg.playerHp;
+  STATE.maxHp=msg.playerMaxHp;
+  STATE.defend=false;STATE.evadeNext=false;
+  renderBattle();
+  const el=$('battleLog'); if(el) el.innerHTML=msg.log.map(m=>'<div class="entry">'+m+'</div>').join('');
+  battleLog('Встречен: '+msg.enemy.name+'. (серверный бой)');
+}
+
+/* ===== Бой от сервера: обновление состояния ===== */
+function renderBattleFromServer(msg){
+  STATE.enemy={name:msg.enemy.name,icon:msg.enemy.icon,hp:msg.enemy.hp,maxHp:msg.enemy.maxHp,_srv:null};
+  STATE.hp=msg.playerHp;
+  STATE.maxHp=msg.playerMaxHp;
+  STATE.defend=msg.playerDefend||false;
+  STATE.evadeNext=msg.playerEvadeNext||false;
+  if(msg.skillCooldowns) STATE.skillCooldowns=msg.skillCooldowns;
+  renderBattle();
+  const el=$('battleLog'); if(el) el.innerHTML=msg.log.map(m=>'<div class="entry">'+m+'</div>').join('');
+  if(msg.finished){
+    if(msg.result==='win'){
+      endBattleFromServer(true,msg);
+    }else{
+      endBattleFromServer(false,msg);
+    }
+  }
+}
+
+/* ===== Бой от сервера: конец ===== */
+function endBattleFromServer(win,msg){
+  $('battle').classList.remove('active');
+  $('hub').classList.add('active');
+  if(win){
+    STATE.kills=(STATE.kills||0)+(msg.kills||1);
+    addXp(msg.xp||0);
+    STATE.gold+=(msg.gold||0);
+    log('Победа. +'+msg.xp+' опыта, +'+msg.gold+' капсул.','xp');
+    if(msg.loot){
+      giveLoot(msg.loot.name, msg.loot.atk, 0, 0);
+    }
+  }else{
+    STATE.hp=Math.floor(STATE.maxHp*0.3);
+    log('Поражение... Вы сбежали, тяжело ранен.');
+  }
+  renderHub();
 }
 
 function renderBattle(){
@@ -65,6 +134,12 @@ function renderBattleSkills(){
 }
 
 function playerAct(action){
+  // Если подключён серверный WebSocket — отправляем действие на сервер
+  if(typeof sendGameAction!=='undefined' && gameSocket && gameSocket.readyState===WebSocket.OPEN && wsAuthOk){
+    sendGameAction({type:'combat_action', action: action});
+    return;
+  }
+  // Локальный бой (без сервера)
   const e=STATE.enemy;
   let dmg=0,text='';
   // Пассивные бонусы имплантов
@@ -124,6 +199,12 @@ function enemyTurn(){
 }
 
 function flee(){
+  // Если подключён серверный WebSocket — отправляем действие на сервер
+  if(typeof sendGameAction!=='undefined' && gameSocket && gameSocket.readyState===WebSocket.OPEN && wsAuthOk){
+    sendGameAction({type:'combat_action', action:'flee'});
+    return;
+  }
+  // Локальный бой (без сервера)
   if(Math.random()<0.5){battleLog('Сбежали.');endBattle(false);}
   else{battleLog('Не удалось сбежать!');enemyTurn();}
 }
@@ -171,6 +252,12 @@ function endGame(win){
 }
 
 function useSkill(name){
+  // Если подключён серверный WebSocket — отправляем действие на сервер
+  if(typeof sendGameAction!=='undefined' && gameSocket && gameSocket.readyState===WebSocket.OPEN && wsAuthOk){
+    sendGameAction({type:'combat_action', action:'skill', skillName: name});
+    return;
+  }
+  // Локальный бой (без сервера)
   const skl=SKILLS.find(s=>s.name===name);
   if(!skl) return;
   const lvl=STATE.skills[name]||0;
