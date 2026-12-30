@@ -126,6 +126,7 @@ function endBattle(win){
 function endGame(win){
   $('hub').classList.remove('active');
   $('end').classList.add('active');
+  $('actionBar').style.display='none';
   $('endServers').textContent=STATE.servers.filter(Boolean).length;
   $('endLvl').textContent=STATE.lvl;
   $('endText').textContent=win?
