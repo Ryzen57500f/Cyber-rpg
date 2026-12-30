@@ -42,6 +42,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(btn) btn.addEventListener('click',startGame);
   const btnRest=$('btnRest');
   if(btnRest) btnRest.addEventListener('click',rest);
+  const btnArena=$('btnArena');
+  if(btnArena) btnArena.addEventListener('click',startPvPBattle);
   const btnSave=$('btnSave');
   if(btnSave) btnSave.addEventListener('click',saveGame);
   const btnLoad=$('btnLoad');

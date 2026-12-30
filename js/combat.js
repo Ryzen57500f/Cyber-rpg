@@ -1,5 +1,17 @@
 /* ===== Cyber-RPG: combat system (from js/game.js monolith) ===== */
 
+/* ===== PvP Арена — бой с клоном игрока (Этап 5) ===== */
+function startPvPBattle(){
+  const clone={...STATE, name:'Клон '+STATE.name, hp:STATE.maxHp, maxHp:STATE.maxHp, enemy:null};
+  STATE.enemy=clone;
+  STATE.defend=false;STATE.evadeNext=false;
+  $('hub').classList.remove('active');
+  $('battle').classList.add('active');
+  renderBattle();
+  battleLog('Арена PvP: встречен клон '+clone.name+'.');
+}
+
+/* ===== Начало боя PvE ===== */
 function startBattle(enemy,serverIdx){
   // Пассивный имплант: Энергетический стабилизатор +20 макс. HP
   const hasStab = STATE.implant1==='Энергетический стабилизатор' || STATE.implant2==='Энергетический стабилизатор' || STATE.implant3==='Энергетический стабилизатор';
@@ -126,8 +138,9 @@ function endBattle(win){
     addXp(e.xp);
     log('Победа над '+e.name+'.');
     STATE.gold+=15; log('+15 капсул.','loot');
-    if(Math.random()<e.dropChance) giveLoot(e.loot[0],e.loot[1],0,0);
-    if(e._srv!==null && e._srv!==undefined){
+    const isPvP=e.name&&e.name.startsWith('Клон');
+    if(!isPvP && Math.random()<e.dropChance) giveLoot(e.loot[0],e.loot[1],0,0);
+    if(!isPvP && e._srv!==null && e._srv!==undefined){
       STATE.servers[e._srv]=true;
       log('Сервер '+SERVERS[e._srv]+' уничтожен!');
     }else{
