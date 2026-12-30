@@ -93,7 +93,14 @@ const QUESTS=[
   {id:'lvl',name:'Ветеран',desc:'Достигните 5 уровня.',total:5,reward:{gold:50,xp:100}}
 ];
 
+/* Иконки ресурсов — отдельная конфигурация для быстрой замены (например другой нейросетью) */
+const RESOURCE_ICONS={
+  'металлолом':'🔩','металл':'🔩','электроника':'🔧','компоненты':'⚙️',
+  'топливо':'⛽','данные':'💾','чипы':'🟦','шифры':'🔐','оружие':'🔪','броня':'🛡️',
+  'биоматериал':'🧬','артефакты':'💎'
+};
+
 /* Экспорт данных для Node-тестов (в браузере module не определен — код не выполнится) */
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { STATE, SERVERS, ENEMIES, MAP_POS, MAP, SKILLS, ITEMS, QUESTS };
+  module.exports = { STATE, SERVERS, ENEMIES, MAP_POS, MAP, SKILLS, ITEMS, QUESTS, RESOURCE_ICONS };
 }

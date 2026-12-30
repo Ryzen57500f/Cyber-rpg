@@ -6,7 +6,7 @@
 const assert = require('assert');
 
 // data.js экспортирует данные через module.exports (в браузере module не определен — код не выполнится)
-const { STATE, SERVERS, ENEMIES, MAP_POS, MAP, SKILLS, ITEMS, QUESTS } = require('../js/data.js');
+const { STATE, SERVERS, ENEMIES, MAP_POS, MAP, SKILLS, ITEMS, QUESTS, RESOURCE_ICONS } = require('../js/data.js');
 
 let passed = 0;
 function ok(name, fn) {
@@ -125,6 +125,17 @@ ok('Каждый квест QUESTS имеет корректные поля', ()
     seenIds.add(q.id);
     assert.ok(q.total >= 1, `квест ${q.id}: total должен быть >= 1`);
     assert.ok(['gold', 'xp'].some(k => k in q.reward), `квест ${q.id}: награда должна содержать gold или xp`);
+  }
+});
+
+// 11. RESOURCE_ICONS — все ресурсы из MAP имеют иконки
+ok('Все ресурсы из зон MAP имеют иконки в RESOURCE_ICONS', () => {
+  const allResources=new Set();
+  for (const m of Object.values(MAP)) {
+    for (const r of m.resources) allResources.add(r);
+  }
+  for (const r of allResources) {
+    assert.ok(r in RESOURCE_ICONS, `ресурс "${r}" не имеет иконки в RESOURCE_ICONS`);
   }
 });
 

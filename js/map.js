@@ -175,12 +175,7 @@ function tierColor(tier){
 }
 
 function resourceIcon(resource){
-  const icons={
-    'металлолом':'🔩','металл':'🔩','электроника':'🔧','компоненты':'⚙️',
-    'топливо':'⛽','данные':'💾','чипы':'🟦','шифры':'🔐','оружие':'🔪','броня':'🛡️',
-    'биоматериал':'🧬','артефакты':'💎'
-  };
-  return icons[resource]||'•';
+  return RESOURCE_ICONS[resource]||'•';
 }
 
 function varSafe(name){
