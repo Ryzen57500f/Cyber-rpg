@@ -744,6 +744,7 @@ wss.on('connection', (ws) => {
   ws.on('error', () => {
     if (currentBattleId) {
       battles.delete(currentBattleId);
+      if (activeBattleByPlayer.get(playerId) === currentBattleId) activeBattleByPlayer.delete(playerId);
     }
     connections.delete(ws);
   });
