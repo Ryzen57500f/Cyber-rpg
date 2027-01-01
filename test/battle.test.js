@@ -34,3 +34,25 @@ test('победа над боссом меняет мир для всех, ре
   const other = await s.connect(s.token('w'));
   assert.deepStrictEqual([s.db.dead[0], other.auth.state.servers[0]], [true, true]); other.close();
 });
+
+test('сервер запрещает врагов из других регионов', async () => {
+  const c = await s.connect(s.token('region'));
+  const r = await c.ask({ type: 'start_battle', enemyIndex: 8 });
+  assert.strictEqual(r.type, 'error');
+  assert.match(r.message, /текущем регионе/);
+  c.close();
+});
+
+test('покупка и продажа доступны только в городе текущего торговца', async () => {
+  const c = await s.connect(s.token('trade'));
+  const state = s.db.rows.trade.state;
+  state.currentLocation = 'slums';
+  const wrongBuy = await c.op('buyItem', ['cable', 'downtown']);
+  const wrongSell = await c.op('sellItem', ['cable', 'downtown']);
+  assert.strictEqual(wrongBuy.type, 'error');
+  assert.strictEqual(wrongSell.type, 'error');
+  state.currentLocation = 'downtown';
+  const allowed = await c.op('buyItem', ['cable', 'downtown']);
+  assert.strictEqual(allowed.type, 'state');
+  c.close();
+});
