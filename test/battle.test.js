@@ -86,3 +86,45 @@ test('собранный региональный узел сохраняет и
   assert.deepStrictEqual(s.db.rows.gather.state.resources, first.state.resources);
   c.close();
 });
+
+
+test('один игрок не может начать два боя через разные соединения', async () => {
+  const token = s.token('parallel-player');
+  const a = await s.connect(token), b = await s.connect(token);
+  assert.strictEqual((await a.ask({ type: 'start_battle', enemyIndex: 0 })).type, 'battle_started');
+  const denied = await b.ask({ type: 'start_battle', enemyIndex: 0 });
+  assert.strictEqual(denied.type, 'error');
+  a.close();
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.strictEqual((await b.ask({ type: 'start_battle', enemyIndex: 0 })).type, 'battle_started');
+  b.close();
+});
+
+test('отключение во время боя отменяет бой без награды и освобождает игрока', async () => {
+  const token = s.token('disconnect-player');
+  const a = await s.connect(token);
+  const before = { xp: s.db.rows['disconnect-player'].state.xp, gold: s.db.rows['disconnect-player'].state.gold, kills: s.db.rows['disconnect-player'].state.kills };
+  assert.strictEqual((await a.ask({ type: 'start_battle', enemyIndex: 0 })).type, 'battle_started');
+  a.close();
+  await new Promise(resolve => setTimeout(resolve, 30));
+  const b = await s.connect(token);
+  assert.strictEqual((await b.ask({ type: 'start_battle', enemyIndex: 0 })).type, 'battle_started');
+  assert.deepStrictEqual({ xp: s.db.rows['disconnect-player'].state.xp, gold: s.db.rows['disconnect-player'].state.gold, kills: s.db.rows['disconnect-player'].state.kills }, before);
+  b.close();
+});
+
+test('один глобальный босс выдаёт награду только одному из двух игроков', async () => {
+  const { ENEMIES, MAP } = require('../js/data.js');
+  const location = Object.keys(MAP).find(key => MAP[key].serverIdx === 0);
+  const enemyIndex = ENEMIES.findIndex(enemy => enemy.serverIdx === 0);
+  const a = await s.connect(s.token('boss-race-a')), b = await s.connect(s.token('boss-race-b'));
+  for (const id of ['boss-race-a', 'boss-race-b']) Object.assign(s.db.rows[id].state, { currentLocation: location, atk: 100000 });
+  assert.strictEqual((await a.ask({ type: 'start_battle', enemyIndex })).type, 'battle_started');
+  assert.strictEqual((await b.ask({ type: 'start_battle', enemyIndex })).type, 'battle_started');
+  const ra = await finish(a), rb = await finish(b);
+  const outcomes = [ra.type === 'battle_end' && ra.result === 'win', rb.type === 'battle_end' && rb.result === 'win'];
+  assert.strictEqual(outcomes.filter(Boolean).length, 1);
+  assert.strictEqual(s.db.dead[0], true);
+  assert.strictEqual(s.db.rows['boss-race-a'].state.kills + s.db.rows['boss-race-b'].state.kills, 1);
+  a.close(); b.close();
+});
