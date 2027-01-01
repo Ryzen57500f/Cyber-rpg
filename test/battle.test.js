@@ -74,3 +74,15 @@ test('покупка и продажа доступны только в горо
   assert.strictEqual(allowed.type, 'state');
   c.close();
 });
+
+
+test('собранный региональный узел сохраняет истощение между операциями', async () => {
+  const c = await s.connect(s.token('gather'));
+  const first = await c.op('gatherResources', ['slums']);
+  assert.strictEqual(first.type, 'state');
+  assert.ok(first.state.resourceNodes.slums > Date.now());
+  const second = await c.op('gatherResources', ['slums']);
+  assert.strictEqual(second.type, 'error');
+  assert.deepStrictEqual(s.db.rows.gather.state.resources, first.state.resources);
+  c.close();
+});
