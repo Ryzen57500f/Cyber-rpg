@@ -147,6 +147,10 @@ function pvpClone(serverState) {
 
 // ---- Боевая логика (серверная, работает ТОЛЬКО с serverState) ----
 
+function requestedEnemyIndexMismatch(region, enemyIndex) {
+  return !Number.isInteger(region.enemy) || region.enemy !== enemyIndex;
+}
+
 function serverStartBattle(serverState, enemyIndex, enemyState) {
   const template = enemyState || ENEMIES[enemyIndex];
   if (!template) return null;
@@ -569,15 +573,24 @@ wss.on('connection', (ws) => {
         const enemyIndex = Number.isInteger(msg.enemyIndex) ? msg.enemyIndex : -1;
         const isPvP = msg.pvp === true;
         serverState = { ...(await loadPlayerState(playerId)), playerId };
-        const boss = !isPvP && ENEMIES[enemyIndex] ? ENEMIES[enemyIndex].serverIdx : undefined;
-        if (boss !== undefined && (MAP[serverState.currentLocation] || {}).serverIdx !== boss) { ws.send(JSON.stringify({ type: 'error', message: 'Этот босс не здесь' })); return; }
+        const region = MAP[serverState.currentLocation];
+        if (!region) { ws.send(JSON.stringify({ type: 'error', message: 'Неизвестный регион' })); return; }
+        const requestedEnemy = ENEMIES[enemyIndex];
+        const boss = !isPvP && requestedEnemy ? requestedEnemy.serverIdx : undefined;
+        if (!isPvP && boss !== undefined) {
+          if (region.serverIdx !== boss) { ws.send(JSON.stringify({ type: 'error', message: 'Этот босс не здесь' })); return; }
+          if (serverState.servers && serverState.servers[boss]) { ws.send(JSON.stringify({ type: 'error', message: 'Этот сервер уже уничтожен' })); return; }
+        }
 
         let custom = isPvP ? pvpClone(serverState) : undefined;
         if (msg.rare === true && !isPvP) {
-          if (!ENEMIES[serverState.rare]) { ws.send(JSON.stringify({ type: 'error', message: 'Редкого босса здесь нет' })); return; }
-          custom = rareBoss(ENEMIES[serverState.rare]);
+          const rareIndex = serverState.rare;
+          if (!Number.isInteger(rareIndex) || !ENEMIES[rareIndex] || (serverState.currentLocation !== 'bunker' && serverState.currentLocation !== 'corporate_spire')) { ws.send(JSON.stringify({ type: 'error', message: 'Редкого босса здесь нет' })); return; }
+          custom = rareBoss(ENEMIES[rareIndex]);
           serverState.rare = null;
           if (!await lock(playerId, () => savePlayerState(playerId, serverState))) { ws.send(JSON.stringify({ type: 'error', message: 'Не сохранено, повторите' })); return; }
+        } else if (!isPvP && boss === undefined && requestedEnemy && requestedEnemyIndexMismatch(region, enemyIndex)) {
+          ws.send(JSON.stringify({ type: 'error', message: 'Этот противник недоступен в текущем регионе' })); return;
         }
         const battle = serverStartBattle(serverState, enemyIndex, custom);
         if (!battle) { ws.send(JSON.stringify({ type: 'error', message: 'Враг не найден' })); return; }
