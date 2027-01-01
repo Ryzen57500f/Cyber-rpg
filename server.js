@@ -111,6 +111,21 @@ async function destroyServer(idx) {
   return !error;
 }
 
+// Атомарно сохраняет награду игрока и захватывает глобального босса в одной DB-транзакции.
+async function saveBossVictory(playerId, state, serverIdx) {
+  if (!supabaseAdmin || !Number.isInteger(state._v)) return false;
+  const { _v, ...body } = state;
+  const { data, error } = await supabaseAdmin.rpc('finish_boss_battle', {
+    p_player_id: playerId,
+    p_expected_version: _v,
+    p_state: body,
+    p_server_idx: serverIdx
+  });
+  if (error || data !== true) return false;
+  state._v = _v + 1;
+  return true;
+}
+
 // Срок берём из уже проверенного токена
 function tokenExpiry(token) {
   try { return JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).exp * 1000 || Date.now() + 3600e3; } catch { return Date.now() + 3600e3; }
@@ -170,6 +185,7 @@ function serverStartBattle(serverState, enemyIndex, enemyState) {
     playerId: serverState.playerId,
     enemy: { ...template, hp: template.hp, maxHp: template.hp, _srv: template.serverIdx !== undefined ? template.serverIdx : null },
     playerHp: hp,
+    playerStartHp: hp,
     playerMaxHp: maxHp,
     turn: 'player',
     playerDefend: false,
@@ -394,8 +410,9 @@ async function serverEndBattle(battle, win) {
     battle.log.push('+15 капсул. +' + xp + ' опыта.');
 
     // === ОБНОВЛЕНИЕ СОСТОЯНИЯ ПЕРСОНАЖА ===
-    serverState.hp = battle.playerHp;
-    serverState.maxHp = battle.playerMaxHp;
+    // Сохраняем изменения HP боя как дельту поверх последнего состояния из БД.
+    // Покупки/крафт и изменения maxHp из параллельной операции не затираются.
+    serverState.hp = Math.max(0, Math.min(serverState.maxHp, serverState.hp + (battle.playerHp - battle.playerStartHp)));
     serverState.xp += xp;
     serverState.gold += 15;
     serverState.kills = (serverState.kills || 0) + 1;
@@ -447,8 +464,17 @@ async function serverEndBattle(battle, win) {
     battle.log.push('Поражение... Вы сбежали, тяжело ранен.');
   }
 
-  // Сохраняем в Supabase
-  battle.saved = await savePlayerState(battle.playerId, serverState);
+  // Для глобального босса запись награды и захват сервера атомарны.
+  if (win && Number.isInteger(battle.serverIdx)) {
+    battle.saved = await saveBossVictory(battle.playerId, serverState, battle.serverIdx);
+    if (!battle.saved) {
+      battle.result = 'already_claimed';
+      battle.xp = 0; battle.gold = 0; battle.loot = null; battle.kills = 0;
+      return { battle, result: battle.result, serverState };
+    }
+  } else {
+    battle.saved = await savePlayerState(battle.playerId, serverState);
+  }
 
   return { battle, result: battle.result, serverState };
 }
@@ -491,6 +517,7 @@ const wss = new WebSocketServer({ server: httpServer, path: WS_PATH, maxPayload:
 
 // Хранилище активных битв
 const battles = new Map();
+const activeBattleByPlayer = new Map();
 
 wss.on('connection', (ws) => {
   let playerId = null;
@@ -514,7 +541,7 @@ wss.on('connection', (ws) => {
       case 'auth': {
         const user = await verifyToken(msg.token);
         const id = user ? user.id : null;
-        if (id !== playerId) { battles.delete(currentBattleId); currentBattleId = null; serverState = null; authOk = false; }
+        if (id !== playerId) { if (currentBattleId) { battles.delete(currentBattleId); if (activeBattleByPlayer.get(playerId) === currentBattleId) activeBattleByPlayer.delete(playerId); } currentBattleId = null; serverState = null; authOk = false; }
         playerId = id;
         username = user ? ((user.user_metadata && user.user_metadata.full_name) || user.email || 'Игрок') : null;
         if (user) await lock(id, async () => {
@@ -530,7 +557,7 @@ wss.on('connection', (ws) => {
       }
 
       case 'logout': {
-        battles.delete(currentBattleId);
+        if (currentBattleId) { battles.delete(currentBattleId); if (activeBattleByPlayer.get(playerId) === currentBattleId) activeBattleByPlayer.delete(playerId); }
         currentBattleId = null; serverState = null; playerId = null; authOk = false;
         ws.send(JSON.stringify({ type: 'logged_out' }));
         break;
@@ -569,14 +596,20 @@ wss.on('connection', (ws) => {
 
       case 'start_battle': {
         if (!authOk) { ws.send(JSON.stringify({ type: 'error', message: 'Необходима авторизация' })); return; }
-        if (currentBattleId) { ws.send(JSON.stringify({ type: 'error', message: 'Уже в бою' })); return; }
+        if (currentBattleId || activeBattleByPlayer.has(playerId)) { ws.send(JSON.stringify({ type: 'error', message: 'Уже в бою в другом соединении' })); return; }
         if (!serverState) { ws.send(JSON.stringify({ type: 'error', message: 'Состояние не загружено' })); return; }
 
         // Клиент присылает ТОЛЬКО enemyIndex и pvp: true/false
         // НЕ ДОВЕРЯЕМ msg.playerState — используем serverState
         const enemyIndex = Number.isInteger(msg.enemyIndex) ? msg.enemyIndex : -1;
         const isPvP = msg.pvp === true;
-        serverState = { ...(await loadPlayerState(playerId)), playerId };
+        serverState = await lock(playerId, async () => {
+          if (activeBattleByPlayer.has(playerId)) return null;
+          const latest = await loadPlayerState(playerId);
+          if (!latest) return null;
+          return { ...latest, playerId };
+        });
+        if (!serverState) { ws.send(JSON.stringify({ type: 'error', message: 'Уже в бою или состояние недоступно' })); return; }
         const region = MAP[serverState.currentLocation];
         if (!region) { ws.send(JSON.stringify({ type: 'error', message: 'Неизвестный регион' })); return; }
         const requestedEnemy = ENEMIES[enemyIndex];
@@ -599,6 +632,12 @@ wss.on('connection', (ws) => {
         const battle = serverStartBattle(serverState, enemyIndex, custom);
         if (!battle) { ws.send(JSON.stringify({ type: 'error', message: 'Враг не найден' })); return; }
 
+        const registered = await lock(playerId, async () => {
+          if (activeBattleByPlayer.has(playerId)) return false;
+          activeBattleByPlayer.set(playerId, battle.id);
+          return true;
+        });
+        if (!registered) { battles.delete(battle.id); ws.send(JSON.stringify({ type: 'error', message: 'Уже в бою в другом соединении' })); return; }
         currentBattleId = battle.id;
 
         ws.send(JSON.stringify({
@@ -644,8 +683,7 @@ wss.on('connection', (ws) => {
         if (battle.finished) {
           // Бой завершился — сохраняем состояние и отправляем итог
           const endResult = await lock(playerId, () => serverEndBattle(battle, battle.result === 'win'));
-          if (!battle.saved) { Object.assign(battle, { xp: 0, gold: 0, loot: null, kills: 0, serverIdx: null }); ws.send(JSON.stringify({ type: 'error', message: 'Награда не сохранена' })); }
-          else if (battle.result === 'win' && Number.isInteger(battle.serverIdx)) await destroyServer(battle.serverIdx);
+          if (!battle.saved) { Object.assign(battle, { xp: 0, gold: 0, loot: null, kills: 0, serverIdx: null }); ws.send(JSON.stringify({ type: 'error', message: 'Награда не сохранена или босс уже побеждён другим игроком' })); battles.delete(currentBattleId); if (activeBattleByPlayer.get(playerId) === currentBattleId) activeBattleByPlayer.delete(playerId); currentBattleId = null; break; }
           // Обновляем кэш
           serverState = endResult.serverState;
           // Шлём итоговое состояние клиенту
@@ -671,6 +709,7 @@ wss.on('connection', (ws) => {
             }
           }));
           battles.delete(currentBattleId);
+          if (activeBattleByPlayer.get(playerId) === currentBattleId) activeBattleByPlayer.delete(playerId);
           currentBattleId = null;
         }
         break;
@@ -679,6 +718,7 @@ wss.on('connection', (ws) => {
       case 'leave_battle': {
         if (currentBattleId) {
           battles.delete(currentBattleId);
+          if (activeBattleByPlayer.get(playerId) === currentBattleId) activeBattleByPlayer.delete(playerId);
           currentBattleId = null;
           ws.send(JSON.stringify({ type: 'battle_left' }));
         }
@@ -696,6 +736,7 @@ wss.on('connection', (ws) => {
   ws.on('close', () => {
     if (currentBattleId) {
       battles.delete(currentBattleId);
+      if (activeBattleByPlayer.get(playerId) === currentBattleId) activeBattleByPlayer.delete(playerId);
     }
     connections.delete(ws);
   });
