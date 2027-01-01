@@ -25,17 +25,13 @@ module.exports = function applyOp(state, name, args) {
   const G = ctx.G;
   Object.assign(G.STATE, JSON.parse(JSON.stringify(state)), { log: [], enemy: null });
   if (!Object.hasOwn(ALLOWED, name) || !Array.isArray(args) || !ALLOWED[name](args, G.STATE, G)) return { error: 'Действие запрещено' };
-  const timed = name === 'gatherResources' || name === 'explorePOI' ? name + ':' + args.join(':') : null;
-  const cd = { ...G.STATE.cd };
-  if (timed && Date.now() - (cd[timed] || 0) < 3600e3) return { error: 'Здесь пока пусто, зайдите через час' };
   ctx.args = args;
   if (name === 'sellItem') vm.runInContext('currentTraderCity=args[1]', ctx);
   vm.runInContext(`${name}(...args)`, ctx, { timeout: 500 });
-  if (timed) cd[timed] = Date.now();
   G.STATE.ambush = ambush;
   if (name === 'goToLocation') {
     const dungeon = args[0] === 'bunker' || args[0] === 'corporate_spire';
     G.STATE.rare = dungeon && Math.random() < 0.2 ? (G.MAP[args[0]].enemy || Math.floor(Math.random() * G.ENEMIES.length)) : null;
   }
-  return { state: JSON.parse(JSON.stringify({ ...G.STATE, cd, log: [] })), logs };
+  return { state: JSON.parse(JSON.stringify({ ...G.STATE, log: [] })), logs };
 };
