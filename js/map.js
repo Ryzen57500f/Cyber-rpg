@@ -290,7 +290,10 @@ function goToLocation(id, skipEvent=false){
   const b=document.createElement('div');
   b.className='loc-row';
   const online=typeof wsAuthOk!=='undefined'&&wsAuthOk, rareIdx=online?STATE.rare:null;
-  let e=ENEMIES[rareIdx??(m.enemy||Math.floor(Math.random()*ENEMIES.length))];
+  const regionEnemyIndex = Number.isInteger(m.serverIdx)
+    ? ENEMIES.findIndex(enemy=>enemy.serverIdx===m.serverIdx)
+    : m.enemy;
+  let e=ENEMIES[rareIdx??regionEnemyIndex];
   // Редкий босс подземелья (Этап 5) — шанс 20% при входе в подземелье
   if(online ? rareIdx!=null : (id==='bunker'||id==='corporate_spire') && Math.random()<0.20){
     e={...e, name:'Редкий '+e.name, hp:Math.floor(e.hp*1.5), atk:Math.floor(e.atk*1.3), xp:Math.floor(e.xp*1.5), loot:[e.loot[0], Math.floor(e.loot[1]*1.5)], dropChance:Math.min(1,(e.dropChance||0)+0.3)};
@@ -406,7 +409,7 @@ function explorePOI(locationId,poi){
     log('Точка интереса "'+poi+'": здесь ничего интересного.');
   }else{
     // Маленький бой
-    const e=ENEMIES[Math.floor(Math.random()*ENEMIES.length)];
+    const e=ENEMIES[Number.isInteger(m.enemy)?m.enemy:0];
     log('Точка интереса "'+poi+'": встретили '+e.name+'!');
     startBattle(e);
   }
