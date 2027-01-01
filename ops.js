@@ -13,7 +13,7 @@ const ALLOWED = {
   claimQuest: ([id], s, G) => G.QUESTS.some(q => q.id === id),
   craftItem: ([id], s, G) => G.CRAFTING_RECIPES.some(r => r.id === id),
   goToLocation: ([id], s, G) => !!G.MAP[s.currentLocation] && G.MAP[s.currentLocation].connections.includes(id),
-  gatherResources: ([loc], s) => here(loc, s),
+  gatherResources: ([loc], s) => here(loc, s) && (!s.resourceNodes || (Number(s.resourceNodes[loc]) || 0) <= Date.now()),
   explorePOI: ([loc, poi], s, G) => here(loc, s) && G.MAP[loc].pointsOfInterest.includes(poi),
 };
 module.exports = function applyOp(state, name, args) {
@@ -23,11 +23,12 @@ module.exports = function applyOp(state, name, args) {
   vm.createContext(ctx);
   script.runInContext(ctx, { timeout: 1000 });
   const G = ctx.G;
-  Object.assign(G.STATE, JSON.parse(JSON.stringify(state)), { log: [], enemy: null });
+  Object.assign(G.STATE, JSON.parse(JSON.stringify(state)), { log: [], enemy: null, resourceNodes: { ...(state.resourceNodes || {}) } });
   if (!Object.hasOwn(ALLOWED, name) || !Array.isArray(args) || !ALLOWED[name](args, G.STATE, G)) return { error: 'Действие запрещено' };
   ctx.args = args;
   if (name === 'sellItem') vm.runInContext('currentTraderCity=args[1]', ctx);
   vm.runInContext(`${name}(...args)`, ctx, { timeout: 500 });
+  if (name === 'gatherResources') G.STATE.resourceNodes[args[0]] = Date.now() + 30 * 60 * 1000;
   G.STATE.ambush = ambush;
   if (name === 'goToLocation') {
     const dungeon = args[0] === 'bunker' || args[0] === 'corporate_spire';
