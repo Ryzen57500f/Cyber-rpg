@@ -20,4 +20,64 @@ begin
 end $$;
 revoke all on function destroy_server(int) from public, anon, authenticated;
 grant execute on function destroy_server(int) to service_role;
+-- Атомарная победа над глобальным боссом: захват сервера и награда игроку
+-- сохраняются в одной транзакции. При проигрыше CAS обновления игрока
+-- функция не меняет ни состояние мира, ни состояние персонажа.
+create or replace function finish_boss_battle(
+  p_player_id uuid,
+  p_expected_version integer,
+  p_state jsonb,
+  p_server_idx integer
+) returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $
+declare
+  current_servers jsonb;
+  changed integer;
+begin
+  if p_server_idx < 0 or p_server_idx > 4 then
+    raise exception 'bad server index';
+  end if;
+
+  insert into world_state(key, value)
+  values ('servers', '{"servers":[false,false,false,false,false]}')
+  on conflict (key) do nothing;
+
+  select coalesce(value->'servers', '[false,false,false,false,false]'::jsonb)
+    into current_servers
+    from world_state where key = 'servers' for update;
+
+  if coalesce((current_servers->>p_server_idx)::boolean, false) then
+    return false;
+  end if;
+
+  update player_state
+     set state = p_state,
+         version = version + 1,
+         updated_at = now()
+   where player_id = p_player_id
+     and version = p_expected_version;
+  get diagnostics changed = row_count;
+
+  if changed <> 1 then
+    return false;
+  end if;
+
+  update world_state
+     set value = jsonb_set(
+       case when value ? 'servers' then value
+            else '{"servers":[false,false,false,false,false]}'::jsonb end,
+       array['servers', p_server_idx::text], 'true'::jsonb
+     ),
+     updated_at = now()
+   where key = 'servers';
+
+  return true;
+end;
+$;
+
+revoke all on function finish_boss_battle(uuid, integer, jsonb, integer) from public, anon, authenticated;
+grant execute on function finish_boss_battle(uuid, integer, jsonb, integer) to service_role;
 commit;
