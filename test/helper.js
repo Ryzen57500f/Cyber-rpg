@@ -7,6 +7,13 @@ module.exports = async function start(port) {
     const u = new URL(q.url, 'http://x'), send = (c, o) => { res.writeHead(c, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
     if (u.pathname === '/auth/v1/user') { const id = tokens.get((q.headers.authorization || '').slice(7)); return send(id ? 200 : 401, id ? { id } : {}); }
     if (db.broken) return send(500, { message: 'down' });
+    if (u.pathname.endsWith('finish_boss_battle')) {
+      const a = JSON.parse(body), row = db.rows[a.p_player_id], idx = a.p_server_idx;
+      if (db.dead[idx] || !row || row.version !== a.p_expected_version) return send(200, false);
+      db.dead[idx] = true;
+      db.rows[a.p_player_id] = { state: a.p_state, version: row.version + 1 };
+      return send(200, true);
+    }
     if (u.pathname.endsWith('destroy_server')) { db.dead[JSON.parse(body).idx] = true; return send(200, null); }
     if (u.pathname.endsWith('world_state')) return send(200, [{ value: { servers: db.dead } }]);
     const id = (u.searchParams.get('player_id') || '').slice(3);
