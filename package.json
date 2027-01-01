@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/data.test.js && node --test test/server.test.js",
+    "test": "node test/data.test.js && node --test test/server.test.js test/server_state.test.js test/auth.test.js test/ws.test.js test/battle.test.js test/client_auth.test.js",
     "dev": "node server.js"
   },
   "dependencies": {

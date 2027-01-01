@@ -32,10 +32,10 @@ function startPvPBattle(){
 /* ===== Начало боя PvE ===== */
 function startBattle(enemy,serverIdx){
   // Если подключён серверный WebSocket — начинаем бой на сервере
-  if(typeof sendGameAction!=='undefined' && gameSocket && gameSocket.readyState===WebSocket.OPEN && wsAuthOk && ENEMIES.some(e=>e.name===enemy.name)){
+  if(typeof sendGameAction!=='undefined' && gameSocket && gameSocket.readyState===WebSocket.OPEN && wsAuthOk && (ENEMIES.some(e=>e.name===enemy.name) || enemy.name.startsWith('Редкий '))){
     const enemyIdx = ENEMIES.findIndex(e=>e.name===enemy.name);
     sendGameAction({
-      type:'start_battle',
+      type:'start_battle', rare: enemy.name.startsWith('Редкий '),
       enemyIndex: enemyIdx>=0?enemyIdx:0,
       playerState:{
         name:STATE.name,hp:STATE.hp,maxHp:STATE.maxHp,atk:STATE.atk,def:STATE.def,agi:STATE.agi,

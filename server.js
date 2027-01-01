@@ -15,6 +15,7 @@ console.log('Загружено врагов: ' + ENEMIES.length + ', навык
 
 // ---- Конфигурация ----
 const PORT = process.env.PORT || 3000;
+const applyOp = require('./ops.js');
 const WS_PATH = '/ws';
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://vluaywujmmgusirlptoa.supabase.co';
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_kZBLfEtrZsxElefXSadZCA_xxZAGMNm';
@@ -71,36 +72,50 @@ function createInitialState(name) {
 
 // Загрузка состояния из Supabase (server-side, использует service_role)
 async function loadPlayerState(playerId) {
-  if (!supabaseAdmin) return null;
-  try {
-    const { data, error } = await supabaseAdmin
-      .from('player_state')
-      .select('state')
-      .eq('player_id', playerId)
-      .single();
-    if (error || !data) return null;
-    return data.state;
-  } catch {
-    return null;
-  }
+  if (!supabaseAdmin) throw new Error('На сервере не задан SUPABASE_SERVICE_ROLE_KEY');
+  const { data, error } = await supabaseAdmin.from('player_state').select('state,version').eq('player_id', playerId).maybeSingle();
+  if (error) throw new Error('База недоступна');
+  if (!data) return null;
+  const world = await supabaseAdmin.from('world_state').select('value').eq('key', 'servers').maybeSingle();
+  if (world.error) throw new Error('База недоступна');
+  // Старые записи дополняются значениями по умолчанию
+  const state = { ...createInitialState(data.state.name), ...data.state, _v: data.version };
+  const dead = (world.data && world.data.value.servers) || [];
+  state.servers = state.servers.map((v, i) => v || !!dead[i]);
+  return state;
 }
 
-// Сохранение состояния в Supabase (server-side)
+// Запись только поверх той версии, что читали: устаревшая копия не затрёт новую
 async function savePlayerState(playerId, state) {
   if (!supabaseAdmin) return false;
-  try {
-    const { error } = await supabaseAdmin
-      .from('player_state')
-      .upsert({
-        player_id: playerId,
-        state: state,
-        updated_at: new Date().toISOString()
-      });
-    return !error;
-  } catch {
-    return false;
-  }
+  const { _v, ...body } = state;
+  const row = { state: body, updated_at: new Date().toISOString() };
+  const table = supabaseAdmin.from('player_state');
+  const { data, error } = _v === undefined
+    ? await table.insert({ ...row, player_id: playerId, version: 0 }).select('version')
+    : await table.update({ ...row, version: _v + 1 }).eq('player_id', playerId).eq('version', _v).select('version');
+  if (error || !data || data.length !== 1) return false;
+  state._v = data[0].version;
+  return true;
 }
+
+const locks = new Map();
+function lock(key, fn) {
+  const next = (locks.get(key) || Promise.resolve()).then(fn);
+  locks.set(key, next.catch(() => {}));
+  return next;
+}
+
+async function destroyServer(idx) {
+  const { error } = await supabaseAdmin.rpc('destroy_server', { idx });
+  return !error;
+}
+
+// Срок берём из уже проверенного токена
+function tokenExpiry(token) {
+  try { return JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).exp * 1000 || Date.now() + 3600e3; } catch { return Date.now() + 3600e3; }
+}
+const rareBoss = e => ({ ...e, name: 'Редкий ' + e.name, hp: Math.floor(e.hp * 1.5), atk: Math.floor(e.atk * 1.3), xp: Math.floor(e.xp * 1.5), loot: [e.loot[0], Math.floor(e.loot[1] * 1.5)], dropChance: Math.min(1, (e.dropChance || 0) + 0.3) });
 
 // Верификация JWT токена через Supabase Auth API
 async function verifyToken(token) {
@@ -262,17 +277,23 @@ function serverPlayerAct(battle, action, skillName) {
   }
 
   if (action === 'flee') {
-    if (Math.random() < 0.5) return serverEndBattle(battle, false);
+    if (Math.random() < 0.5) return finishBattle(battle, false);
     battle.log.push('Не удалось сбежать!');
   }
 
   // Проверяем победу после действия игрока
   if (e.hp <= 0) {
-    return serverEndBattle(battle, true);
+    return finishBattle(battle, true);
   }
 
   // Ход врага
   return serverEnemyTurn(battle);
+}
+
+// Только отмечает исход: награду один раз начисляет обработчик через serverEndBattle
+function finishBattle(battle, win) {
+  Object.assign(battle, { finished: true, result: win ? 'win' : 'lose', turn: null });
+  return { battle };
 }
 
 function serverEnemyTurn(battle) {
@@ -328,7 +349,7 @@ function serverEnemyTurn(battle) {
   battle.turn = 'player';
 
   if (battle.playerHp <= 0) {
-    return serverEndBattle(battle, false);
+    return finishBattle(battle, false);
   }
 
   return { battle, text, turn: 'player' };
@@ -419,7 +440,7 @@ async function serverEndBattle(battle, win) {
   }
 
   // Сохраняем в Supabase
-  await savePlayerState(battle.playerId, serverState);
+  battle.saved = await savePlayerState(battle.playerId, serverState);
 
   return { battle, result: battle.result, serverState };
 }
@@ -472,34 +493,38 @@ wss.on('connection', (ws) => {
 
   connections.set(ws, { playerId, username, auth: false });
 
-  ws.on('message', async (raw) => {
+  let expiresAt = 0;
+  const handle = async (raw) => {
     let msg;
     try { msg = JSON.parse(raw); } catch (e) { ws.send(JSON.stringify({ type: 'error', message: 'Неверный формат сообщения' })); return; }
 
     if (!msg || typeof msg !== 'object') return;
 
+    if (authOk && Date.now() >= expiresAt && msg.type !== 'auth' && msg.type !== 'logout') { ws.send(JSON.stringify({ type: 'auth_expired' })); return; }
+
     switch (msg.type) {
       case 'auth': {
         const user = await verifyToken(msg.token);
-        authOk = !!user;
-        playerId = user ? user.id : null;
+        const id = user ? user.id : null;
+        if (id !== playerId) { battles.delete(currentBattleId); currentBattleId = null; serverState = null; authOk = false; }
+        playerId = id;
         username = user ? ((user.user_metadata && user.user_metadata.full_name) || user.email || 'Игрок') : null;
-
-        if (authOk && playerId) {
-          // Загружаем состояние персонажа из Supabase
-          serverState = await loadPlayerState(playerId);
-          if (!serverState) {
-            // Новый игрок — создаём начальное состояние
-            serverState = createInitialState(username);
-            serverState.playerId = playerId;
-            await savePlayerState(playerId, serverState);
-          } else {
-            serverState.playerId = playerId;
-          }
-        }
-
+        if (user) await lock(id, async () => {
+          let st = await loadPlayerState(id);
+          if (!st) { st = createInitialState(username); if (!await savePlayerState(id, st)) throw new Error('Не удалось создать персонажа'); st = await loadPlayerState(id); }
+          serverState = { ...st, playerId: id };
+        });
+        authOk = !!user;
+        expiresAt = user ? tokenExpiry(msg.token) : 0;
         connections.set(ws, { playerId, username, auth: authOk });
         ws.send(JSON.stringify(user ? { type: 'auth_ok', auth: true, playerId, username, state: serverState } : { type: 'auth_failed', auth: false }));
+        break;
+      }
+
+      case 'logout': {
+        battles.delete(currentBattleId);
+        currentBattleId = null; serverState = null; playerId = null; authOk = false;
+        ws.send(JSON.stringify({ type: 'logged_out' }));
         break;
       }
 
@@ -517,6 +542,23 @@ wss.on('connection', (ws) => {
         break;
       }
 
+      case 'op': {
+        if (!authOk || currentBattleId || !/^[\w-]{8,64}$/.test(msg.opId)) { ws.send(JSON.stringify({ type: 'error', message: 'Операция отклонена' })); return; }
+        const out = await lock(playerId, async () => {
+          const st = await loadPlayerState(playerId);
+          if (!st) return { error: 'Персонаж не найден' };
+          if ((st.opIds || []).includes(msg.opId)) return { state: st, logs: [] };
+          const r = applyOp(st, msg.name, msg.args);
+          if (r.error) return r;
+          Object.assign(r.state, { _v: st._v, opIds: [...(st.opIds || []), msg.opId].slice(-50) });
+          return await savePlayerState(playerId, r.state) ? r : { error: 'Не сохранено, повторите действие' };
+        });
+        if (out.error) { ws.send(JSON.stringify({ type: 'error', message: out.error })); return; }
+        serverState = out.state;
+        ws.send(JSON.stringify({ type: 'state', state: serverState, logs: out.logs, opId: msg.opId, name: msg.name, args: msg.args }));
+        break;
+      }
+
       case 'start_battle': {
         if (!authOk) { ws.send(JSON.stringify({ type: 'error', message: 'Необходима авторизация' })); return; }
         if (currentBattleId) { ws.send(JSON.stringify({ type: 'error', message: 'Уже в бою' })); return; }
@@ -526,8 +568,18 @@ wss.on('connection', (ws) => {
         // НЕ ДОВЕРЯЕМ msg.playerState — используем serverState
         const enemyIndex = Number.isInteger(msg.enemyIndex) ? msg.enemyIndex : -1;
         const isPvP = msg.pvp === true;
+        serverState = { ...(await loadPlayerState(playerId)), playerId };
+        const boss = !isPvP && ENEMIES[enemyIndex] ? ENEMIES[enemyIndex].serverIdx : undefined;
+        if (boss !== undefined && (MAP[serverState.currentLocation] || {}).serverIdx !== boss) { ws.send(JSON.stringify({ type: 'error', message: 'Этот босс не здесь' })); return; }
 
-        const battle = serverStartBattle(serverState, enemyIndex, isPvP ? pvpClone(serverState) : undefined);
+        let custom = isPvP ? pvpClone(serverState) : undefined;
+        if (msg.rare === true && !isPvP) {
+          if (!ENEMIES[serverState.rare]) { ws.send(JSON.stringify({ type: 'error', message: 'Редкого босса здесь нет' })); return; }
+          custom = rareBoss(ENEMIES[serverState.rare]);
+          serverState.rare = null;
+          if (!await lock(playerId, () => savePlayerState(playerId, serverState))) { ws.send(JSON.stringify({ type: 'error', message: 'Не сохранено, повторите' })); return; }
+        }
+        const battle = serverStartBattle(serverState, enemyIndex, custom);
         if (!battle) { ws.send(JSON.stringify({ type: 'error', message: 'Враг не найден' })); return; }
 
         currentBattleId = battle.id;
@@ -574,7 +626,9 @@ wss.on('connection', (ws) => {
         broadcastBattleUpdate(currentBattleId, ws);
         if (battle.finished) {
           // Бой завершился — сохраняем состояние и отправляем итог
-          const endResult = await serverEndBattle(battle, battle.result === 'win');
+          const endResult = await lock(playerId, () => serverEndBattle(battle, battle.result === 'win'));
+          if (!battle.saved) { Object.assign(battle, { xp: 0, gold: 0, loot: null, kills: 0, serverIdx: null }); ws.send(JSON.stringify({ type: 'error', message: 'Награда не сохранена' })); }
+          else if (battle.result === 'win' && Number.isInteger(battle.serverIdx)) await destroyServer(battle.serverIdx);
           // Обновляем кэш
           serverState = endResult.serverState;
           // Шлём итоговое состояние клиенту
@@ -617,7 +671,10 @@ wss.on('connection', (ws) => {
       default:
         ws.send(JSON.stringify({ type: 'error', message: 'Неизвестный тип сообщения: ' + msg.type }));
     }
-  });
+  };
+  // Сообщения одного соединения строго по очереди
+  let queue = Promise.resolve();
+  ws.on('message', raw => { queue = queue.then(() => handle(raw)).catch(err => ws.send(JSON.stringify({ type: 'error', message: err.message }))); });
 
   ws.on('close', () => {
     if (currentBattleId) {

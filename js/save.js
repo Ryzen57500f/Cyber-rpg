@@ -1,39 +1,8 @@
 /* ===== Cyber-RPG: save/load system (from js/game.js monolith) ===== */
 
-async function saveToSupabase(){
-  const sb = getSupabase();
-  if(!sb){ log('Supabase не инициализирован.'); return false; }
-  const { data: { user }, error: authErr } = await sb.auth.getUser();
-  if(authErr || !user){ log('Войдите в аккаунт для облачного сохранения.'); return false; }
-  const saveData = { player_id: user.id, state: STATE, updated_at: new Date().toISOString() };
-  const { error } = await sb.from('player_state').upsert(saveData);
-  if(error){ log('Ошибка облачного сохранения: '+error.message); return false; }
-  log('Игра сохранена в облаке.','loot');
-  return true;
-}
-
-async function loadFromSupabase(){
-  const sb = getSupabase();
-  if(!sb){ log('Supabase не инициализирован.'); return false; }
-  const { data: { user }, error: authErr } = await sb.auth.getUser();
-  if(authErr || !user){ return false; }
-  const { data, error } = await sb.from('player_state').select('state').eq('player_id', user.id).single();
-  if(error || !data){ return false; }
-  Object.assign(STATE, data.state);
-  return true;
-}
-
-// Синхронизация общего состояния мира (уничтоженные серверы-боссы) между всеми игроками
-async function saveWorldState(world){
-  const sb = getSupabase();
-  if(!sb){ log('Supabase не инициализирован.'); return false; }
-  const { error } = await sb.from('world_state').upsert(
-    { key: 'servers', value: world, updated_at: new Date().toISOString() },
-    { onConflict: 'key' }
-  );
-  if(error){ log('Ошибка синхронизации мира: '+error.message); return false; }
-  return true;
-}
+// Авторитетное состояние хранит сервер: браузер в базу не пишет
+async function saveToSupabase(){ return false; }
+async function saveWorldState(){ return false; }
 
 async function loadWorldState(){
   const sb = getSupabase();
@@ -43,21 +12,19 @@ async function loadWorldState(){
   return data.value;
 }
 
-async function saveGame(){
-  const saved = await saveToSupabase();
-  if(!saved){
-    localStorage.setItem('cyberrpg_save',JSON.stringify(STATE));
-    log('Игра сохранена локально.');
-  }
+function saveGame(){
+  if(typeof isOnline==='function'&&isOnline()){ log('Прогресс уже хранится на сервере.'); return; }
+  localStorage.setItem('cyberrpg_save',JSON.stringify(STATE));
+  log('Игра сохранена локально.');
 }
 
 async function loadGame(){
-  const loaded = await loadFromSupabase();
-  if(!loaded){
-    const raw=localStorage.getItem('cyberrpg_save');
-    if(!raw){log('Сохранение не найдено.');return;}
-    Object.assign(STATE,JSON.parse(raw));
-  }
+  if(typeof isOnline==='function'&&isOnline()){ sendGameAction({type:'get_state'}); return; }
+  let data=null;
+  try{ data=cleanSave(JSON.parse(localStorage.getItem('cyberrpg_save')),STATE); }catch(e){}
+  if(!data){ log('Локальное сохранение не найдено или повреждено.'); return; }
+  backupLocal();
+  Object.assign(STATE,data);
   // Синхронизируем общее состояние мира: серверы-боссы, уничтоженные другими игроками, остаются уничтоженными
   const world = await loadWorldState();
   if(world && Array.isArray(world.servers)){
