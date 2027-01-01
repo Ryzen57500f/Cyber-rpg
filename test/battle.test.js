@@ -35,11 +35,29 @@ test('победа над боссом меняет мир для всех, ре
   assert.deepStrictEqual([s.db.dead[0], other.auth.state.servers[0]], [true, true]); other.close();
 });
 
-test('сервер запрещает врагов из других регионов', async () => {
+test('сервер запрещает врагов из других регионов и принимает врага региона', async () => {
   const c = await s.connect(s.token('region'));
-  const r = await c.ask({ type: 'start_battle', enemyIndex: 8 });
+  const allowed = await c.ask({ type: 'start_battle', enemyIndex: 0 });
+  assert.strictEqual(allowed.type, 'battle_started');
+  c.close();
+  const other = await s.connect(s.token('region-other'));
+  const r = await other.ask({ type: 'start_battle', enemyIndex: 8 });
   assert.strictEqual(r.type, 'error');
   assert.match(r.message, /текущем регионе/);
+  other.close();
+});
+
+test('серверные регионы предлагают только своего босса', async () => {
+  const c = await s.connect(s.token('server-region'));
+  const { ENEMIES, MAP } = require('../js/data.js');
+  const location = Object.keys(MAP).find(key => MAP[key].serverIdx === 0);
+  const boss = ENEMIES.findIndex(enemy => enemy.serverIdx === 0);
+  const other = await c.ask({ type: 'start_battle', enemyIndex: 0 });
+  assert.strictEqual(other.type, 'error');
+  const state = s.db.rows['server-region'].state;
+  state.currentLocation = location;
+  const allowed = await c.ask({ type: 'start_battle', enemyIndex: boss });
+  assert.strictEqual(allowed.type, 'battle_started');
   c.close();
 });
 
