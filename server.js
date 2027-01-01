@@ -148,6 +148,10 @@ function pvpClone(serverState) {
 // ---- Боевая логика (серверная, работает ТОЛЬКО с serverState) ----
 
 function requestedEnemyIndexMismatch(region, enemyIndex) {
+  if (Number.isInteger(region.serverIdx)) {
+    const bossIndex = ENEMIES.findIndex(enemy => enemy.serverIdx === region.serverIdx);
+    return bossIndex < 0 || bossIndex !== enemyIndex;
+  }
   return !Number.isInteger(region.enemy) || region.enemy !== enemyIndex;
 }
 
@@ -589,7 +593,7 @@ wss.on('connection', (ws) => {
           custom = rareBoss(ENEMIES[rareIndex]);
           serverState.rare = null;
           if (!await lock(playerId, () => savePlayerState(playerId, serverState))) { ws.send(JSON.stringify({ type: 'error', message: 'Не сохранено, повторите' })); return; }
-        } else if (!isPvP && boss === undefined && requestedEnemy && requestedEnemyIndexMismatch(region, enemyIndex)) {
+        } else if (!isPvP && boss === undefined && requestedEnemyIndexMismatch(region, enemyIndex)) {
           ws.send(JSON.stringify({ type: 'error', message: 'Этот противник недоступен в текущем регионе' })); return;
         }
         const battle = serverStartBattle(serverState, enemyIndex, custom);
