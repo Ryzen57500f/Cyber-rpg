@@ -66,7 +66,7 @@ function createInitialState(name) {
     str: 5, agi: 5, int: 5, vit: 5, statPoints: 0, skillPoints: 0, skills: {},
     gold: 50, skillCooldowns: {}, evadeNext: false,
     kills: 0, visitedLocations: { slums: true }, questsCompleted: [],
-    resources: {}, resourcesGathered: 0, dungeonVisits: 0, droneKills: 0
+    resources: {}, resourceNodes: {}, resourcesGathered: 0, dungeonVisits: 0, droneKills: 0
   };
 }
 
