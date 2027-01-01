@@ -181,4 +181,30 @@ ok('TRADE_SELL_BACK в диапазоне 0-1', () => {
   assert.ok(TRADE_SELL_BACK >= 0 && TRADE_SELL_BACK <= 1, 'TRADE_SELL_BACK должен быть между 0 и 1');
 });
 
+// 16. ENEMIES — полный набор врагов загружен (не fallback)
+ok('ENEMIES содержит полный набор (16 врагов)', () => {
+  assert.strictEqual(ENEMIES.length, 16, `ожидается 16 врагов, получено ${ENEMIES.length}`);
+  // Проверяем, что есть боссы всех 5 серверов
+  const bossNames = ENEMIES.filter(e => e.boss).map(e => e.name);
+  assert.ok(bossNames.includes('Страж Север-1'), 'нет Страж Север-1');
+  assert.ok(bossNames.includes('Страж Север-2'), 'нет Страж Север-2');
+  assert.ok(bossNames.includes('Страж Север-3'), 'нет Страж Север-3');
+  assert.ok(bossNames.includes('Страж Север-4'), 'нет Страж Север-4');
+  assert.ok(bossNames.includes('Страж Ядра'), 'нет Страж Ядра');
+});
+
+// 17. SKILLS — полный набор навыков загружен (8 навыков)
+ok('SKILLS содержит полный набор (8 навыков)', () => {
+  assert.strictEqual(SKILLS.length, 8, `ожидается 8 навыков, получено ${SKILLS.length}`);
+  const skillNames = SKILLS.map(s => s.name);
+  assert.ok(skillNames.includes('Крепость'), 'нет Крепость');
+  assert.ok(skillNames.includes('Силовой удар'), 'нет Силовой удар');
+  assert.ok(skillNames.includes('Ловкость'), 'нет Ловкость');
+  assert.ok(skillNames.includes('Кибер-интуиция'), 'нет Кибер-интуиция');
+  assert.ok(skillNames.includes('Мастерство оружия'), 'нет Мастерство оружия');
+  assert.ok(skillNames.includes('Кибернетика'), 'нет Кибернетика');
+  assert.ok(skillNames.includes('Выживаемость'), 'нет Выживаемость');
+  assert.ok(skillNames.includes('Бойцовая ловкость'), 'нет Бойцовая ловкость');
+});
+
 console.log(`\n${passed} тестов пройдено.`);

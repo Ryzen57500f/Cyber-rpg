@@ -1,0 +1,4 @@
+Загружено врагов: 16, навыков: 8
+Cyber RPG сервер запущен на порту 3000
+WebSocket: ws://localhost:3000/ws
+Health: http://localhost:3000/ping
