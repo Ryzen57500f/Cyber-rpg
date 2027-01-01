@@ -409,7 +409,10 @@ function explorePOI(locationId,poi){
     log('Точка интереса "'+poi+'": здесь ничего интересного.');
   }else{
     // Маленький бой
-    const e=ENEMIES[Number.isInteger(m.enemy)?m.enemy:0];
+    const poiEnemyIndex=Number.isInteger(m.serverIdx)
+      ? ENEMIES.findIndex(enemy=>enemy.serverIdx===m.serverIdx)
+      : (Number.isInteger(m.enemy)?m.enemy:0);
+    const e=ENEMIES[poiEnemyIndex];
     log('Точка интереса "'+poi+'": встретили '+e.name+'!');
     startBattle(e);
   }
