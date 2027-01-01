@@ -4,18 +4,9 @@
 function startPvPBattle(){
   // Если подключён серверный WebSocket — ведём бой с клоном на сервере
   if(typeof sendGameAction!=='undefined' && gameSocket && gameSocket.readyState===WebSocket.OPEN && wsAuthOk){
-    const clone={
-      name:'Клон '+STATE.name, icon:'👥',
-      hp:STATE.maxHp, maxHp:STATE.maxHp,
-      atk:STATE.atk, def:STATE.def, agi:STATE.agi,
-      weaponAtk:STATE.weaponAtk, armorDef:STATE.armorDef,
-      implant1:STATE.implant1, implant2:STATE.implant2, implant3:STATE.implant3,
-      skills:{...STATE.skills}, skillCooldowns:{...STATE.skillCooldowns},
-      xp:0, dropChance:0, tier:1
-    };
     sendGameAction({
       type:'start_battle',
-      enemyState: clone,
+      pvp: true,
       playerState:{
         name:STATE.name,hp:STATE.hp,maxHp:STATE.maxHp,atk:STATE.atk,def:STATE.def,agi:STATE.agi,
         weaponAtk:STATE.weaponAtk,armorDef:STATE.armorDef,
@@ -25,7 +16,7 @@ function startPvPBattle(){
     });
     $('location').classList.remove('active');
     $('battle').classList.add('active');
-    battleLog('Арена PvP: встречен клон '+clone.name+'. (серверный бой)');
+    battleLog('Арена PvP: встречен клон '+STATE.name+'. (серверный бой)');
     return;
   }
   // Локальный бой с клоном (без сервера)
@@ -41,7 +32,7 @@ function startPvPBattle(){
 /* ===== Начало боя PvE ===== */
 function startBattle(enemy,serverIdx){
   // Если подключён серверный WebSocket — начинаем бой на сервере
-  if(typeof sendGameAction!=='undefined' && gameSocket && gameSocket.readyState===WebSocket.OPEN && wsAuthOk){
+  if(typeof sendGameAction!=='undefined' && gameSocket && gameSocket.readyState===WebSocket.OPEN && wsAuthOk && ENEMIES.some(e=>e.name===enemy.name)){
     const enemyIdx = ENEMIES.findIndex(e=>e.name===enemy.name);
     sendGameAction({
       type:'start_battle',
@@ -91,8 +82,8 @@ function renderBattleFromServer(msg){
   STATE.maxHp=msg.playerMaxHp;
   STATE.defend=msg.playerDefend||false;
   STATE.evadeNext=msg.playerEvadeNext||false;
-  if(msg.skillCooldowns) STATE.skillCooldowns=msg.skillCooldowns;
   renderBattle();
+  if(msg.skillCooldowns){ STATE.skillCooldowns={...msg.skillCooldowns}; renderBattleSkills(); }
   const el=$('battleLog'); if(el) el.innerHTML=msg.log.map(m=>'<div class="entry">'+m+'</div>').join('');
   if(msg.finished){
     if(msg.result==='win'){
