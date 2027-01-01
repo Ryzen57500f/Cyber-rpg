@@ -32,7 +32,7 @@ create or replace function finish_boss_battle(
 language plpgsql
 security definer
 set search_path = public
-as $
+as $function$
 declare
   current_servers jsonb;
   changed integer;
@@ -76,7 +76,7 @@ begin
 
   return true;
 end;
-$;
+$function$;
 
 revoke all on function finish_boss_battle(uuid, integer, jsonb, integer) from public, anon, authenticated;
 grant execute on function finish_boss_battle(uuid, integer, jsonb, integer) to service_role;
