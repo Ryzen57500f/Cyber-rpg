@@ -128,3 +128,15 @@ test('один глобальный босс выдаёт награду тол�
   assert.strictEqual(s.db.rows['boss-race-a'].state.kills + s.db.rows['boss-race-b'].state.kills, 1);
   a.close(); b.close();
 });
+
+test('победа над PvP-клоном не выдаёт PvE-награды', async () => {
+  const id = 'pvp-no-rewards';
+  const player = await s.connect(s.token(id));
+  Object.assign(s.db.rows[id].state, { atk: 100000, gold: 321, xp: 7, kills: 4 });
+  const before = { gold: 321, xp: 7, kills: 4 };
+  assert.strictEqual((await player.ask({ type: 'start_battle', pvp: true })).type, 'battle_started');
+  const end = await finish(player);
+  assert.strictEqual(end.result, 'win');
+  assert.deepStrictEqual({ gold: s.db.rows[id].state.gold, xp: s.db.rows[id].state.xp, kills: s.db.rows[id].state.kills }, before);
+  player.close();
+});
