@@ -26,16 +26,19 @@ test('покупка и крафт во время боя не пропадаю�
   a.close(); b.close();
 });
 test('победа над боссом меняет мир для всех, редкий босс только по решению сервера', async () => {
+  s.resetWorld();
+  const { ENEMIES, MAP } = require('../js/data.js'), boss = ENEMIES.findIndex(e => e.serverIdx === 0);
+  const location = Object.keys(MAP).find(k => MAP[k].serverIdx === 0);
+  s.seed('z', { atk: 100000, currentLocation: location });
   const c = await s.connect(s.token('z'));
   assert.strictEqual((await c.ask({ type: 'start_battle', rare: true })).type, 'error');
-  const { ENEMIES, MAP } = require('../js/data.js'), boss = ENEMIES.findIndex(e => e.serverIdx === 0);
-  Object.assign(s.db.rows.z.state, { atk: 100000, currentLocation: Object.keys(MAP).find(k => MAP[k].serverIdx === 0) });
   await c.ask({ type: 'start_battle', enemyIndex: boss }); await finish(c); c.close();
   const other = await s.connect(s.token('w'));
   assert.deepStrictEqual([s.db.dead[0], other.auth.state.servers[0]], [true, true]); other.close();
 });
 
 test('сервер запрещает врагов из других регионов и принимает врага региона', async () => {
+  s.resetWorld();
   const c = await s.connect(s.token('region'));
   const allowed = await c.ask({ type: 'start_battle', enemyIndex: 0 });
   assert.strictEqual(allowed.type, 'battle_started');
@@ -48,30 +51,30 @@ test('сервер запрещает врагов из других регио�
 });
 
 test('серверные регионы предлагают только своего босса', async () => {
-  const c = await s.connect(s.token('server-region'));
+  s.resetWorld();
   const { ENEMIES, MAP } = require('../js/data.js');
   const location = Object.keys(MAP).find(key => MAP[key].serverIdx === 0);
   const boss = ENEMIES.findIndex(enemy => enemy.serverIdx === 0);
-  s.db.rows['server-region'].state.currentLocation = location;
+  s.seed('server-region', { currentLocation: location });
+  const c = await s.connect(s.token('server-region'));
   const other = await c.ask({ type: 'start_battle', enemyIndex: 0 });
   assert.strictEqual(other.type, 'error');
-  const state = s.db.rows['server-region'].state;
-  state.currentLocation = location;
   const allowed = await c.ask({ type: 'start_battle', enemyIndex: boss });
   assert.strictEqual(allowed.type, 'battle_started');
   c.close();
 });
 
 test('покупка и продажа доступны только в городе текущего торговца', async () => {
+  s.seed('trade', { currentLocation: 'slums', gold: 5000 });
   const c = await s.connect(s.token('trade'));
-  const state = s.db.rows.trade.state;
-  state.currentLocation = 'slums';
   const wrongBuy = await c.op('buyItem', ['cable', 'downtown']);
   const wrongSell = await c.op('sellItem', ['cable', 'downtown']);
   assert.strictEqual(wrongBuy.type, 'error');
   assert.strictEqual(wrongSell.type, 'error');
-  state.currentLocation = 'downtown';
-  state.gold = 5000;
+  const move1 = await c.op('goToLocation', ['scrap_yard']);
+  assert.strictEqual(move1.type, 'state');
+  const move2 = await c.op('goToLocation', ['downtown']);
+  assert.strictEqual(move2.type, 'state');
   const allowed = await c.op('buyItem', ['cable', 'downtown']);
   assert.strictEqual(allowed.type, 'state');
   c.close();
@@ -116,11 +119,13 @@ test('отключение во время боя отменяет бой без
 });
 
 test('один глобальный босс выдаёт награду только одному из двух игроков', async () => {
+  s.resetWorld();
   const { ENEMIES, MAP } = require('../js/data.js');
   const location = Object.keys(MAP).find(key => MAP[key].serverIdx === 0);
   const enemyIndex = ENEMIES.findIndex(enemy => enemy.serverIdx === 0);
+  s.seed('boss-race-a', { currentLocation: location, atk: 100000 });
+  s.seed('boss-race-b', { currentLocation: location, atk: 100000 });
   const a = await s.connect(s.token('boss-race-a')), b = await s.connect(s.token('boss-race-b'));
-  for (const id of ['boss-race-a', 'boss-race-b']) Object.assign(s.db.rows[id].state, { currentLocation: location, atk: 100000 });
   const startA = await a.ask({ type: 'start_battle', enemyIndex });
   assert.strictEqual(startA.type, 'battle_started', startA.message || 'first boss battle rejected');
   const startB = await b.ask({ type: 'start_battle', enemyIndex });
