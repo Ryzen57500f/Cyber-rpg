@@ -19,7 +19,7 @@ const ALLOWED = {
 module.exports = function applyOp(state, name, args) {
   const logs = [];
   let ambush = null;
-  const ctx = { window: stub, document: stub, localStorage: stub, log: m => logs.push(String(m)), beep() {}, battleLog() {}, startBattle: x => { ambush = ctx.G.ENEMIES.findIndex(v => v.name === x.name); }, saveGame() {}, setTimeout() {}, getSupabase: () => null };
+  const ctx = { window: stub, document: stub, localStorage: stub, getComputedStyle: () => ({ getPropertyValue: () => '' }), log: m => logs.push(String(m)), beep() {}, battleLog() {}, startBattle: x => { ambush = ctx.G.ENEMIES.findIndex(v => v.name === x.name); }, saveGame() {}, setTimeout() {}, getSupabase: () => null };
   vm.createContext(ctx);
   script.runInContext(ctx, { timeout: 1000 });
   const G = ctx.G;
