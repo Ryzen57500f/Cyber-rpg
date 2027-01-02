@@ -134,7 +134,7 @@ test('один глобальный босс выдаёт награду тол�
   const outcomes = [ra.type === 'battle_end' && ra.result === 'win', rb.type === 'battle_end' && rb.result === 'win'];
   assert.strictEqual(outcomes.filter(Boolean).length, 1);
   assert.strictEqual(s.db.dead[0], true);
-  assert.strictEqual(s.db.rows['boss-race-a'].state.kills + s.db.rows['boss-race-b'].state.kills, 1);
+  assert.strictEqual((s.db.rows['boss-race-a'].state.kills || 0) + (s.db.rows['boss-race-b'].state.kills || 0), 1);
   a.close(); b.close();
 });
 
