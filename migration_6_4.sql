@@ -1,8 +1,20 @@
 -- Выполнить целиком в Supabase SQL Editor после schema.sql (можно повторно). Данные не удаляет.
 begin;
-alter table player_state add column if not exists version integer not null default 0;
-alter table player_state enable row level security;
-alter table world_state enable row level security;
+
+-- В старой базе таблицы world_state нет. Создаём только её;
+-- существующие таблицы и строки игроков не пересоздаются и не очищаются.
+create table if not exists public.world_state (
+  id uuid primary key default gen_random_uuid(),
+  key text not null unique,
+  value jsonb not null default '{}'::jsonb,
+  updated_at timestamp with time zone not null default timezone('utc'::text, now())
+);
+
+-- Версия нужна для защиты сохранений от перезаписи устаревшим состоянием.
+alter table public.player_state
+  add column if not exists version integer not null default 0;
+alter table public.player_state enable row level security;
+alter table public.world_state enable row level security;
 do $$ declare p record; begin
   for p in select policyname, tablename from pg_policies where schemaname='public' and tablename in ('player_state','world_state')
   loop execute format('drop policy %I on public.%I', p.policyname, p.tablename); end loop;
