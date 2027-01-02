@@ -35,5 +35,5 @@ module.exports = async function start(port) {
     if (t) c.auth = await c.ask({ type: 'auth', token: t });
     return c;
   }
-  return { db, token, connect, stop() { srv.kill(); mock.closeAllConnections(); mock.close(); } };
+  const seed = (id, state) => { db.rows[id] = { state: { ...state }, version: 0 }; };\n  const resetWorld = () => { db.dead.fill(false); };\n  return { db, token, connect, seed, resetWorld, stop() { srv.kill(); mock.closeAllConnections(); mock.close(); } };
 };
