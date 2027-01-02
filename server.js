@@ -5,6 +5,7 @@
  */
 
 const express = require('express');
+const path = require('path');
 const { WebSocketServer } = require('ws');
 const http = require('http');
 const { createClient } = require('@supabase/supabase-js');
@@ -510,6 +511,10 @@ function broadcastBattleUpdate(battleId, ws) {
 
 // ---- HTTP сервер ----
 const app = express();
+// Render serves the browser client and its assets from this same web service.
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+app.use('/js', express.static(path.join(__dirname, 'js'), { dotfiles: 'deny' }));
+app.use('/css', express.static(path.join(__dirname, 'css'), { dotfiles: 'deny' }));
 app.get('/ping', (req, res) => res.send('OK'));
 app.get('/health', (req, res) => res.send('OK'));
 const httpServer = http.createServer(app);
