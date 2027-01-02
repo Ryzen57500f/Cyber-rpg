@@ -12,8 +12,8 @@ test('клиент не выдаёт себе золото, статы, пред
 test('покупка и крафт во время боя не пропадают, награда только одна', async () => {
   const t = s.token('y'), a = await s.connect(t), b = await s.connect(t), recipe = CRAFTING_RECIPES[0];
   const item = TRADERS[0].items.find(id => ITEMS.find(i => i.id === id).type === 'consumable') || TRADERS[0].items[0];
-  Object.assign(s.db.rows.y.state, { gold: 5000, atk: 400, resources: { ...recipe.cost } });
-  await a.ask({ type: 'start_battle', enemyIndex: 0, enemyState: { hp: 1, xp: 99999 } });
+  Object.assign(s.db.rows.y.state, { currentLocation: TRADERS[0].cityId, gold: 5000, atk: 400, resources: { ...recipe.cost } });
+  await a.ask({ type: 'start_battle', enemyIndex: 3 });
   assert.strictEqual((await b.op('buyItem', [item, TRADERS[0].cityId])).type, 'state');
   assert.strictEqual((await b.op('craftItem', [recipe.id])).type, 'state');
   const { gold, resources } = s.db.rows.y.state;
@@ -52,6 +52,7 @@ test('серверные регионы предлагают только сво
   const { ENEMIES, MAP } = require('../js/data.js');
   const location = Object.keys(MAP).find(key => MAP[key].serverIdx === 0);
   const boss = ENEMIES.findIndex(enemy => enemy.serverIdx === 0);
+  s.db.rows['server-region'].state.currentLocation = location;
   const other = await c.ask({ type: 'start_battle', enemyIndex: 0 });
   assert.strictEqual(other.type, 'error');
   const state = s.db.rows['server-region'].state;
@@ -70,6 +71,7 @@ test('покупка и продажа доступны только в горо
   assert.strictEqual(wrongBuy.type, 'error');
   assert.strictEqual(wrongSell.type, 'error');
   state.currentLocation = 'downtown';
+  state.gold = 5000;
   const allowed = await c.op('buyItem', ['cable', 'downtown']);
   assert.strictEqual(allowed.type, 'state');
   c.close();
@@ -79,7 +81,7 @@ test('покупка и продажа доступны только в горо
 test('собранный региональный узел сохраняет истощение между операциями', async () => {
   const c = await s.connect(s.token('gather'));
   const first = await c.op('gatherResources', ['slums']);
-  assert.strictEqual(first.type, 'state');
+  assert.strictEqual(first.type, 'state', first.message || 'gatherResources rejected');
   assert.ok(first.state.resourceNodes.slums > Date.now());
   const second = await c.op('gatherResources', ['slums']);
   assert.strictEqual(second.type, 'error');
@@ -119,8 +121,10 @@ test('один глобальный босс выдаёт награду тол�
   const enemyIndex = ENEMIES.findIndex(enemy => enemy.serverIdx === 0);
   const a = await s.connect(s.token('boss-race-a')), b = await s.connect(s.token('boss-race-b'));
   for (const id of ['boss-race-a', 'boss-race-b']) Object.assign(s.db.rows[id].state, { currentLocation: location, atk: 100000 });
-  assert.strictEqual((await a.ask({ type: 'start_battle', enemyIndex })).type, 'battle_started');
-  assert.strictEqual((await b.ask({ type: 'start_battle', enemyIndex })).type, 'battle_started');
+  const startA = await a.ask({ type: 'start_battle', enemyIndex });
+  assert.strictEqual(startA.type, 'battle_started', startA.message || 'first boss battle rejected');
+  const startB = await b.ask({ type: 'start_battle', enemyIndex });
+  assert.strictEqual(startB.type, 'battle_started', startB.message || 'second boss battle rejected');
   const ra = await finish(a), rb = await finish(b);
   const outcomes = [ra.type === 'battle_end' && ra.result === 'win', rb.type === 'battle_end' && rb.result === 'win'];
   assert.strictEqual(outcomes.filter(Boolean).length, 1);
