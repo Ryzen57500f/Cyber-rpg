@@ -397,12 +397,12 @@ async function serverEndBattle(battle, win) {
 
     // XP с бонусом от Кибер-интуиции
     const intuitionLvl = (battle.playerSkills || {})['Кибер-интуиция'] || 0;
-    let xp = Math.floor(e.xp * (1 + intuitionLvl * 0.1));
-    battle.xp = xp;
-    battle.gold = 15;
-    battle.loot = null;
-
     const isPvP = e.name && e.name.startsWith('Клон');
+    // PvP-клон не является NPC: за него не начисляем PvE-награды.
+    let xp = isPvP ? 0 : Math.floor(e.xp * (1 + intuitionLvl * 0.1));
+    battle.xp = xp;
+    battle.gold = isPvP ? 0 : 15;
+    battle.loot = null;
     if (!isPvP && Math.random() < e.dropChance) {
       battle.loot = { name: e.loot[0], atk: e.loot[1] || 0 };
     }
@@ -413,10 +413,12 @@ async function serverEndBattle(battle, win) {
     // Сохраняем изменения HP боя как дельту поверх последнего состояния из БД.
     // Покупки/крафт и изменения maxHp из параллельной операции не затираются.
     serverState.hp = Math.max(0, Math.min(serverState.maxHp, serverState.hp + (battle.playerHp - battle.playerStartHp)));
-    serverState.xp += xp;
-    serverState.gold += 15;
-    serverState.kills = (serverState.kills || 0) + 1;
-    if (e.tier <= 2) serverState.droneKills = (serverState.droneKills || 0) + 1;
+    if (!isPvP) {
+      serverState.xp += xp;
+      serverState.gold += 15;
+      serverState.kills = (serverState.kills || 0) + 1;
+      if (e.tier <= 2) serverState.droneKills = (serverState.droneKills || 0) + 1;
+    }
     serverState.skillCooldowns = { ...battle.skillCooldowns };
 
     // Лут: выдача предмета
